@@ -125,6 +125,15 @@ img {
     filter: brightness(0.95);
     transform: translateY(-2px);
 }
+
+/* Широкая кнопка в hero */
+.hero__actions .btn--primary {
+    display: block;
+    width: 100%;
+    padding: 16px 20px;
+    border-radius: 14px;
+}
+
 .btn--telegram {
     background: rgba(255, 255, 255, 0.55);
     backdrop-filter: blur(20px) saturate(180%);
@@ -348,6 +357,7 @@ img {
 .edu-item__text {
     line-height: 1.5;
 }
+/* Декоративный блок для супервизий и курсов */
 .education__placeholder {
     display: flex;
     align-items: center;
@@ -429,11 +439,30 @@ img {
 .pricing__intro {
     max-width: 750px;
 }
-.pricing__grid {
+/* Новый лейаут: карточки вертикально слева, большое фото справа */
+.pricing__layout {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 24px;
+    grid-template-columns: 1fr 1fr;   /* две равные колонки, фото крупное */
+    gap: 40px;
+    align-items: start;
     margin-bottom: 24px;
+}
+.pricing__grid {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+.pricing__image {
+    width: 100%;
+    height: 100%;          /* растягиваем на всю высоту родителя, если возможно */
+}
+.pricing__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 28px;
+    display: block;
+    aspect-ratio: 3/4;     /* сохраняем пропорции как у первого фото */
 }
 .price-card {
     text-align: center;
@@ -658,8 +687,19 @@ img {
         grid-template-columns: 1fr;
     }
 
-    .pricing__grid {
-        grid-template-columns: 1fr;
+    .pricing__layout {
+        grid-template-columns: 1fr;   /* на мобильных всё в столбик */
+        gap: 30px;
+    }
+    .pricing__image {
+        order: -1;                   /* фото над карточками */
+        max-width: 320px;
+        margin: 0 auto;
+        height: auto;
+    }
+    .pricing__img {
+        height: auto;
+        aspect-ratio: 1/1;
     }
     .price-card--featured {
         transform: none;
@@ -683,6 +723,10 @@ img {
     }
     .hero__figure {
         max-width: 380px;
+    }
+    .pricing__layout {
+        grid-template-columns: 1fr 1fr;  /* планшеты тоже две колонки */
+        gap: 30px;
     }
 }
 

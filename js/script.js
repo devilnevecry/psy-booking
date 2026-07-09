@@ -1,24 +1,23 @@
-// Файл: js/script.js
 'use strict';
 
 const translations = {
     ru: {
-        page_title: "Talk2U",
-        logo: "Talk2U - забота о себе",
+        page_title: "Юлия Турбасова — психолог",
+        logo: "Турбасова Юлия",
         nav_about: "Обо мне",
         nav_methods: "Методы",
         nav_pricing: "Цены",
         nav_contacts: "Контакты",
         hero_img_alt: "Юлия Турбасова",
-        hero_title: "Юлия Турбасова — психолог. Со мной можно быть собой",
-        hero_subtitle: "Вы перестаете бояться своих эмоций и начинаете управлять жизнью",
-        hero_text: "Я не из тех, кто просто слушает и кивает. Я бережно, но настойчиво помогаю разобраться в том, что болит, найти свои опоры и выстроить ваш путь — без чужих \"надо\". Работаю индивидуально и онлайн — чтобы вам было спокойно дома. Со мной можно быть собой. Даже если вы сами себя не понимаете.",
+        hero_title: "Юлия Турбасова — психолог.",
+        hero_subtitle: "Мне важно, чтобы рядом со мной вам было спокойно и безопасно. Я не оцениваю, не тороплю и не навязываю готовых ответов — мы разбираемся вместе, в вашем темпе.",
+        hero_text: "В работе опираюсь на научные подходы, но главное для меня — это живой контакт и ваше состояние. Помогаю находить опоры внутри себя, лучше понимать свои чувства и постепенно выстраивать жизнь, в которой вам будет легче дышать.<br><br>Работаю онлайн по всему миру.",
         education_title: "Образование",
         education_intro: "Постоянно учусь и повышаю квалификацию.",
         education_base: "Саратовский государственный университет имени Н. Г. Чернышевского (СГУ), факультет психологии.",
+        education_mupp: "Международный университет профессиональной переподготовки (МУПП) «психолог консультант»",
         education_additional: "Регулярные супервизии и профильные курсы (в работе — подходы КПТ и гештальт-терапии).",
         hero_cta: "Записаться на консультацию",
-        hero_legal: "Нажимая кнопку, вы соглашаетесь с политикой конфиденциальности, даёте согласие на обработку персональных данных и принимаете условия публичной оферты.",
         methods_title: "Не просто разговор по душам",
         methods_subtitle: "Я использую научно обоснованные подходы, которые дают ощутимые изменения, а не временное облегчение",
         method1_title: "Когнитивно-поведенческая терапия (КПТ)",
@@ -32,11 +31,11 @@ const translations = {
         methods_note: "Все техники адаптированы под онлайн-формат и только для индивидуальной работы.",
         pricing_title: "Честная стоимость без допродаж",
         pricing_intro: "Никаких пакетов и «выгодных» предложений с подвохом. Я не продаю оптовые сессии, потому что уважаю ваше право решать, сколько встреч вам нужно. Вы платите только за то, что используете — с полным фокусом на вашу задачу.",
-        price1_title: "Знакомство",
+        price1_title: "Диагностическая консультация",
         price1_duration: "60 минут",
         price1_price: "1000 ₽",
         price1_text: "Первая встреча: знакомимся, обсуждаем запрос и поймём, подходим ли мы друг другу.",
-        price2_title: "Разовая консультация",
+        price2_title: "Регулярные сессии",
         price2_duration: "60 минут",
         price2_price: "1500 ₽",
         price2_text: "Для точечного разбора конкретной ситуации или когда нужна свежая опора.",
@@ -56,28 +55,28 @@ const translations = {
         contacts_legal: "Связываясь со мной, вы принимаете политику конфиденциальности, соглашаетесь на обработку данных и условия оферты.",
         contacts_response: "Отвечаю в течение дня",
         contacts_format: "Консультации проходят только онлайн — видеозвонок в удобном для вас мессенджере. Из любой страны и города, из любой точки мира.",
-        footer: "Talk2U. ©2026<br>Индивидуальные онлайн-консультации. С любовью к делу.",
-        footer_privacy: "Политика конфиденциальности",
-        footer_consent: "Согласие на обработку данных",
-        footer_offer: "Публичная оферта"
+        footer: "Турбасова Юлия. ©2026<br>Индивидуальные онлайн-консультации. С любовью к делу.",
+        footer_terms: "Условия использования сайта",
+        footer_privacy: "Политика обработки персональных данных",
+        footer_consent: "Согласие на обработку персональных данных"
     },
     en: {
-        page_title: "Talk2U",
-        logo: "Talk2U - care for yourself",
+        page_title: "Julia Turbasova — psychologist",
+        logo: "Julia Turbasova",
         nav_about: "About",
         nav_methods: "Methods",
         nav_pricing: "Pricing",
         nav_contacts: "Contacts",
         hero_img_alt: "Julia Turbasova",
-        hero_title: "Julia Turbasova — a psychologist you can be real with",
-        hero_subtitle: "Stop fearing your emotions and start managing your life",
-        hero_text: "I don't just listen and nod. I carefully but persistently help you untangle inner knots, find your footing, and build your own path — without imposed templates. I work only individually and strictly online, so you feel safe in your own home.",
+        hero_title: "Julia Turbasova — psychologist.",
+        hero_subtitle: "It’s important to me that you feel calm and safe with me. I don’t judge, I don’t rush, and I don’t impose ready-made answers — we figure things out together, at your pace.",
+        hero_text: "In my work, I rely on scientific approaches, but what matters most to me is genuine connection and your well-being. I help you find inner anchors, better understand your feelings, and gradually build a life where you can breathe easier.<br><br>I work online worldwide.",
         education_title: "Education",
         education_intro: "I am constantly learning and improving — a good psychologist has no right to stand still.",
         education_base: "Basic education: Saratov State University (SSU), Faculty of Psychology.",
-        education_additional: "Basic education: Saratov State University (SSU), Faculty of Psychology.",
+        education_mupp: "International University of Professional Retraining (MUPP) \"counseling psychologist\"",
+        education_additional: "Regular supervisions and specialized courses (in progress – CBT and Gestalt therapy approaches).",
         hero_cta: "Book a consultation",
-        hero_legal: "By clicking, you agree to the privacy policy, consent to data processing, and accept the public offer terms.",
         methods_title: "Not just heart-to-heart talk",
         methods_subtitle: "I use science-based approaches that bring tangible change, not temporary relief",
         method1_title: "Cognitive Behavioral Therapy (CBT)",
@@ -91,11 +90,11 @@ const translations = {
         methods_note: "All techniques are adapted for online work and individual sessions only.",
         pricing_title: "Honest pricing without upsells",
         pricing_intro: "No packages or tricky \"deals\". I don't sell bulk sessions because I respect your right to decide how many meetings you need. You pay only for what you use — with full focus on your needs.",
-        price1_title: "Getting to know each other",
+        price1_title: "Diagnostic consultation",
         price1_duration: "60 minutes",
         price1_price: "1000 RUB",
         price1_text: "First meeting: we get acquainted, discuss your request, and see if we’re a good fit.",
-        price2_title: "Single consultation",
+        price2_title: "Regular sessions",
         price2_duration: "60 minutes",
         price2_price: "1500 RUB",
         price2_text: "For a focused look at a specific situation or when you need a fresh perspective.",
@@ -115,10 +114,10 @@ const translations = {
         contacts_legal: "By contacting me, you accept the privacy policy, consent to data processing, and agree to the public offer.",
         contacts_response: "I respond within a day",
         contacts_format: "Sessions are online only — video call in your preferred messenger. From any country and city, anywhere in the world.",
-        footer: "Talk2U. ©2026<br>Individual online consultations. With love for what I do.",
+        footer: "Julia Turbasova. ©2026<br>Individual online consultations. With love for what I do.",
+        footer_terms: "Terms of use",
         footer_privacy: "Privacy policy",
-        footer_consent: "Data processing consent",
-        footer_offer: "Public offer"
+        footer_consent: "Consent to data processing"
     }
 };
 
@@ -231,7 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }, observerOptions);
 
-    const elementsToAnimate = document.querySelectorAll('.card, .hero__figure, .hero__content, .section-title, .section-subtitle, .education, .methods__note, .pricing__note, .contacts__buttons, .contacts__response, .contacts__format');
+    const elementsToAnimate = document.querySelectorAll('.card, .hero__figure, .hero__content, .section-title, .section-subtitle, .education, .methods__note, .pricing__note, .pricing__image, .contacts__buttons, .contacts__response, .contacts__format');
     elementsToAnimate.forEach(el => {
         el.classList.add('fade-up');
         observer.observe(el);
