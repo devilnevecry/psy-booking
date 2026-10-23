@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/_boot.php';
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') send_json(405, ['error' => 'method']);
+try {
+    // Same data the Telegram bot works with: working windows minus active bookings from ANY source.
+    $pdo = db(); $now = new DateTime('now');
+    $sm = (int)meta('slot_minutes', '60') ?: 60; $ahead = (int)meta('days_ahead', '14') ?: 14; $lead = (int)meta('min_lead_minutes', '0');
+    $d0 = $now->format('Y-m-d'); $d1 = (clone $now)->modify('+' . ($ahead - 1) . ' days')->format('Y-m-d');
+    $w = $pdo->prepare('SELECT date, start, end FROM availability WHERE date BETWEEN ? AND ? ORDER BY date, start, end');
+    $w->execute([$d0, $d1]);
+    $byDate = [];
+    foreach ($w as $r) $byDate[$r['date']][] = $r;
+    $b = $pdo->prepare("SELECT date, time FROM bookings WHERE status = 'active' AND date BETWEEN ? AND ?");
+    $b->execute([$d0, $d1]);
+    $booked = [];
+    foreach ($b as $r) $booked[$r['date'] . ' ' . $r['time']] = true;
+    $days = [];
+    foreach ($byDate as $date => $windows) {
+        $times = slot_times($windows, $sm, $date, $now, $lead);
+        foreach ($times as $t) $days[$date][] = ['t' => $t, 'free' => !isset($booked["$date $t"])];   // only time + free/taken: no personal data
+    }
+    send_json(200, ['rev' => (int)meta('rev', '1'), 'serverTime' => $now->format('Y-m-d\TH:i:s'), 'days' => (object)$days]);
+} catch (Throwable $e) {
+    log_event('availability_error', ['type' => get_class($e)]);
+    send_json(503, ['error' => 'unavailable']);
+}

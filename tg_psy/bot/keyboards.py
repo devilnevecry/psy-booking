@@ -1,0 +1,132 @@
+"""All keyboard builders used by the bot."""
+
+from collections.abc import Sequence
+from typing import Any
+
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
+
+
+def main_menu_keyboard() -> ReplyKeyboardMarkup:
+    builder = ReplyKeyboardBuilder()
+    builder.button(text="Записаться")
+    builder.button(text="Мои записи")
+    builder.adjust(2)
+    return builder.as_markup(resize_keyboard=True, is_persistent=True)
+
+
+def dates_keyboard(
+    dates: Sequence[tuple[str, str]],
+    prefix: str = "date",
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for iso_date, label in dates:
+        builder.button(text=label, callback_data=f"{prefix}|{iso_date}")
+    builder.button(text="🏠 В меню", callback_data="menu|main")
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+def times_keyboard(date: str, times: Sequence[str]) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for time in times:
+        builder.button(text=time, callback_data=f"time|{date}|{time}")
+    builder.button(text="⬅️ Назад", callback_data="back|dates")
+    builder.adjust(3)
+    return builder.as_markup()
+
+
+def confirm_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="✅ Подтвердить",
+        callback_data=f"confirm|{date}|{time}",
+    )
+    builder.button(text="⬅️ Назад", callback_data=f"back|times|{date}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def client_bookings_keyboard(
+    bookings: Sequence[dict[str, Any]],
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for booking in bookings:
+        if booking["status"] != "active":
+            continue
+        builder.button(
+            text=f"❌ Отменить {booking['date']} {booking['time']}",
+            callback_data=f"cancel|{booking['id']}",
+        )
+    builder.button(text="🏠 В меню", callback_data="menu|main")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def admin_menu_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="➕ Рабочие часы", callback_data="admin|hours")
+    builder.button(text="📆 Расписание", callback_data="admin|schedule")
+    builder.button(text="🚫 Закрыть день", callback_data="admin|close")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def admin_dates_keyboard(
+    dates: Sequence[tuple[str, str]],
+    prefix: str,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for iso_date, label in dates:
+        builder.button(text=label, callback_data=f"{prefix}|{iso_date}")
+    builder.button(text="⬅️ В меню", callback_data="admin|menu")
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+def hours_keyboard(date: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🕘 Весь день", callback_data=f"hours_allday|{date}")
+    builder.button(text="✍️ Указать часы", callback_data=f"hours_custom|{date}")
+    builder.button(text="⬅️ Назад", callback_data="admin|hours")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def hours_added_keyboard(date: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="➕ Добавить ещё", callback_data=f"hours_more|{date}")
+    builder.button(text="✅ Готово", callback_data="admin|menu")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def cancel_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="⬅️ Отмена", callback_data="admin|menu")
+    return builder.as_markup()
+
+
+def schedule_keyboard(
+    date: str,
+    bookings: Sequence[dict[str, Any]],
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for booking in bookings:
+        name = booking.get("name") or "Без имени"
+        builder.button(
+            text=f"❌ {booking['time']} — {name}",
+            callback_data=f"admin_cancel|{booking['id']}",
+        )
+    builder.button(text="🚫 Закрыть день", callback_data=f"close|{date}")
+    builder.button(text="⬅️ В меню", callback_data="admin|menu")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def close_confirm_keyboard(date: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="✅ Да, закрыть", callback_data=f"close_yes|{date}")
+    builder.button(text="⬅️ Отмена", callback_data="admin|menu")
+    builder.adjust(1)
+    return builder.as_markup()

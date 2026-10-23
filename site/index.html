@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-i18n="page_title">Юлия Турбасова — психолог</title>
+<meta name="description" content="Юлия Турбасова — психолог. Индивидуальные онлайн-консультации по всему миру. Запись онлайн.">
+<meta name="theme-color" content="#153D25">
+<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="images/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="preload" as="image" href="images/meadow-hero.webp" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="js/i18n.js"></script>
+<script defer src="js/app.js"></script>
+<script defer src="js/booking.js"></script>
+</head>
+<body>
+<a class="skip" href="#booking" data-i18n="skip">К записи</a>
+
+<header class="nav-wrap">
+  <nav class="glass glass-dark nav" aria-label="Main">
+    <a class="brand" href="#top">
+      <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <g fill="#FFFDF6">
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5"/>
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5" transform="rotate(45 32 32)"/>
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5" transform="rotate(90 32 32)"/>
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5" transform="rotate(135 32 32)"/>
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5" transform="rotate(180 32 32)"/>
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5" transform="rotate(225 32 32)"/>
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5" transform="rotate(270 32 32)"/>
+          <ellipse cx="32" cy="16.5" rx="5.2" ry="9.5" transform="rotate(315 32 32)"/>
+        </g>
+        <circle cx="32" cy="32" r="7.5" fill="#EAC463"/>
+      </svg>
+      <span data-i18n="logo">Турбасова Юлия</span>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="menu" aria-label="Меню" data-i18n-aria="nav_menu"><span></span><span></span></button>
+    <div class="menu" id="menu">
+      <a href="#about" data-i18n="nav_about">Обо мне</a>
+      <a href="#methods" data-i18n="nav_methods">Методы</a>
+      <a href="#pricing" data-i18n="nav_pricing">Цены</a>
+      <a href="#contacts" data-i18n="nav_contacts">Контакты</a>
+      <div class="lang" role="group" aria-label="Language">
+        <button data-lang="ru" aria-pressed="true">RU</button><button data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="btn btn-primary btn-sm" href="#booking" data-i18n="nav_booking">Запись</a>
+    </div>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <picture class="bg"><source srcset="images/meadow-hero.webp" type="image/webp"><img src="images/meadow-hero.jpg" alt="" width="1920" height="1200" fetchpriority="high"></picture>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <h1 class="display" data-i18n="hero_title">Юлия Турбасова — психолог.</h1>
+      <p class="lead" data-i18n="hero_subtitle">Мне важно, чтобы рядом со мной вам было спокойно и безопасно. Я не оцениваю, не тороплю и не навязываю готовых ответов — мы разбираемся вместе, в вашем темпе.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#booking" data-i18n="hero_cta">Записаться на консультацию</a>
+        <a class="btn btn-glass" href="#about" data-i18n="hero_more">Познакомиться</a>
+      </div>
+    </div>
+    <figure class="portrait blob-a">
+      <picture><source srcset="images/julia-1.webp" type="image/webp"><img src="images/julia-1.jpg" width="680" height="1362" alt="Юлия Турбасова" data-i18n-alt="hero_img_alt"></picture>
+    </figure>
+  </div>
+</section>
+
+<p class="strip" data-i18n="strip">Без оценок. Без спешки. В вашем темпе.</p>
+
+<section id="pricing" class="sec">
+  <div class="wrap">
+    <h2 class="h2" data-i18n="pricing_title">Честная стоимость без допродаж</h2>
+    <p class="sub" data-i18n="pricing_intro">Никаких пакетов и «выгодных» предложений с подвохом. Я не продаю оптовые сессии, потому что уважаю ваше право решать, сколько встреч вам нужно. Вы платите только за то, что используете — с полным фокусом на вашу задачу.</p>
+    <div class="grid3">
+      <article class="card">
+        <div class="pills"><span class="pill" data-i18n="price1_duration">60 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
+        <h3 data-i18n="price1_title">Диагностическая консультация</h3>
+        <p data-i18n="price1_text">Первая встреча: знакомимся, обсуждаем запрос и поймём, подходим ли мы друг другу.</p>
+        <p class="price" data-i18n="price1_price">1000 ₽</p>
+        <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
+      </article>
+      <article class="card card-feat">
+        <span class="badge" data-i18n="price_badge">Чаще всего выбирают</span>
+        <div class="pills"><span class="pill" data-i18n="price2_duration">60 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
+        <h3 data-i18n="price2_title">Регулярные сессии</h3>
+        <p data-i18n="price2_text">Для точечного разбора конкретной ситуации или когда нужна свежая опора.</p>
+        <p class="price" data-i18n="price2_price">1500 ₽</p>
+        <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
+      </article>
+      <article class="card">
+        <div class="pills"><span class="pill" data-i18n="price3_duration">80 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
+        <h3 data-i18n="price3_title">Расширенная сессия</h3>
+        <p data-i18n="price3_text">Глубокое погружение в сложные запросы без оглядки на часы.</p>
+        <p class="price" data-i18n="price3_price">2000 ₽</p>
+        <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
+      </article>
+    </div>
+    <p class="note" data-i18n="pricing_note">Оплата после сессии.</p>
+  </div>
+</section>
+
+<section class="statement">
+  <picture class="bg"><source srcset="images/meadow-statement.webp" type="image/webp"><img src="images/meadow-statement.jpg" alt="" width="1920" height="1100" loading="lazy" decoding="async"></picture>
+  <div class="blob-panel blob-b">
+    <p data-i18n="statement">Помогаю находить опоры внутри себя и постепенно выстраивать жизнь, в которой вам будет легче дышать.</p>
+  </div>
+</section>
+
+<section id="about" class="sec about">
+  <div class="wrap two">
+    <figure class="portrait blob-c">
+      <picture><source srcset="images/julia-2.webp" type="image/webp"><img src="images/julia-2.jpg" width="780" height="1165" alt="Юлия Турбасова" loading="lazy" decoding="async" data-i18n-alt="hero_img_alt"></picture>
+    </figure>
+    <div>
+      <h2 class="h2" data-i18n="about_title">Обо мне</h2>
+      <p class="sub" data-i18n-html="hero_text">В работе опираюсь на научные подходы, но главное для меня — это живой контакт и ваше состояние. Помогаю находить опоры внутри себя, лучше понимать свои чувства и постепенно выстраивать жизнь, в которой вам будет легче дышать.<br><br>Работаю онлайн по всему миру.</p>
+      <h3 class="h3" data-i18n="education_title">Образование</h3>
+      <p data-i18n="education_intro">Постоянно учусь и повышаю квалификацию.</p>
+      <ul class="plain">
+        <li data-i18n="education_base">Саратовский государственный университет имени Н. Г. Чернышевского (СГУ), факультет психологии.</li>
+        <li data-i18n="education_mupp">Международный университет профессиональной переподготовки (МУПП) «психолог консультант»</li>
+        <li data-i18n="education_additional">Регулярные супервизии и профильные курсы (в работе — подходы КПТ и гештальт-терапии).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="methods" class="sec sec-sage">
+  <div class="wrap">
+    <h2 class="h2" data-i18n="methods_title">Не просто разговор по душам</h2>
+    <p class="sub" data-i18n="methods_subtitle">Я использую научно обоснованные подходы, которые дают ощутимые изменения, а не временное облегчение</p>
+    <div class="grid2">
+      <article class="card flat"><h3 data-i18n="method1_title">Когнитивно-поведенческая терапия (КПТ)</h3><p data-i18n="method1_text">Научимся замечать автоматические мысли, запускающие тревогу и апатию, и заменять их на конструктивные.</p></article>
+      <article class="card flat"><h3 data-i18n="method2_title">Экзистенциальный подход</h3><p data-i18n="method2_text">Помогу найти собственные смыслы и опоры, особенно в периоды кризисов.</p></article>
+      <article class="card flat"><h3 data-i18n="method3_title">Техники осознанности (mindfulness)</h3><p data-i18n="method3_text">Снизим фоновую тревогу через простые практики присутствия.</p></article>
+      <article class="card flat"><h3 data-i18n="method4_title">Арт-терапевтические элементы</h3><p data-i18n="method4_text">Мягкая проработка через творчество, даже если вы не умеете рисовать.</p></article>
+    </div>
+    <p class="note" data-i18n="methods_note">Все техники адаптированы под онлайн-формат и только для индивидуальной работы.</p>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <h2 class="h2" data-i18n="steps_title">Как проходит запись</h2>
+    <ol class="steps">
+      <li><b>1</b><span data-i18n="step1">Выберите дату и время в календаре ниже.</span></li>
+      <li><b>2</b><span data-i18n="step2">Оставьте имя и способ связи и дайте согласие на обработку данных.</span></li>
+      <li><b>3</b><span data-i18n="step3">Время закрепляется за вами, а Юлия свяжется с вами для подтверждения деталей. Оплата — после сессии.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="faq" class="sec sec-cream">
+  <div class="wrap narrow">
+    <h2 class="h2" data-i18n="faq_title">Частые вопросы</h2>
+    <details><summary data-i18n="faq1_q">Как проходят консультации?</summary><p data-i18n="contacts_format">Консультации проходят только онлайн — видеозвонок в удобном для вас мессенджере. Из любой страны и города, из любой точки мира.</p></details>
+    <details><summary data-i18n="faq2_q">Сколько длится сессия и сколько она стоит?</summary><p data-i18n="faq2_a">Диагностическая консультация — 60 минут, 1000 ₽; регулярная сессия — 60 минут, 1500 ₽; расширенная — 80 минут, 2000 ₽.</p></details>
+    <details><summary data-i18n="faq3_q">Когда нужно платить?</summary><p data-i18n="pricing_note">Оплата после сессии.</p></details>
+    <details><summary data-i18n="faq4_q">Как быстро вы ответите?</summary><p data-i18n="contacts_response">Отвечаю в течение дня</p></details>
+    <details><summary data-i18n="faq5_q">Это экстренная помощь?</summary><p data-i18n="faq5_a">Нет. Онлайн-консультации не заменяют экстренную помощь. Если вам или кому-то рядом угрожает опасность, позвоните по единому номеру экстренных служб 112 (в России) или обратитесь в местную экстренную службу.</p></details>
+  </div>
+</section>
+
+<section id="booking" class="booking">
+  <picture class="bg"><source srcset="images/meadow-final.webp" type="image/webp"><img src="images/meadow-final.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
+  <div class="wrap">
+    <h2 class="h2 on-dark" data-i18n="booking_title">Онлайн-запись</h2>
+    <p class="sub on-dark" data-i18n="booking_subtitle">Выберите удобную дату и время для консультации. Занятые слоты отмечены — ваши данные конфиденциальны.</p>
+    <div class="glass glass-dark panel">
+      <div id="syncBanner" class="banner" role="status" hidden></div>
+      <div class="booking-grid">
+        <div class="cal" aria-live="polite">
+          <div class="cal-head"><button class="icon-btn" id="prevMonth" aria-label="Предыдущий месяц" data-i18n-aria="cal_prev">‹</button><strong id="monthLabel"></strong><button class="icon-btn" id="nextMonth" aria-label="Следующий месяц" data-i18n-aria="cal_next">›</button></div>
+          <div class="cal-grid" id="calDays" role="grid"></div>
+          <div id="calendar" class="cal-grid" role="grid"></div>
+        </div>
+        <div>
+          <p id="slotsTitle" class="slots-title" data-i18n="booking_select_date">Выберите дату, чтобы увидеть доступное время</p>
+          <div id="slots" class="slots" role="group"></div>
+          <form id="bookingForm" class="form" novalidate hidden>
+            <p id="selectedInfo" class="selected"></p>
+            <label><span class="fl"><span data-i18n="booking_name">Имя</span><i aria-hidden="true">*</i></span><input id="fName" name="name" autocomplete="given-name" maxlength="80" required></label>
+            <label><span class="fl"><span data-i18n="booking_surname">Фамилия</span></span><input id="fSurname" name="surname" autocomplete="family-name" maxlength="80"></label>
+            <label><span class="fl"><span data-i18n="booking_phone">Телефон</span></span><input id="fPhone" name="phone" type="tel" autocomplete="tel" placeholder="+7…" maxlength="30"></label>
+            <label><span class="fl"><span data-i18n="booking_social">Ссылка на соцсеть</span></span><input id="fSocial" name="social" maxlength="100" placeholder="@username"></label>
+            <p class="hint" data-i18n="booking_hint">Заполните хотя бы одно из полей: Телефон или Ссылка на соцсеть.</p>
+            <p class="hint" data-i18n="no_sensitive">Не указывайте здесь сведения о здоровье и другие чувствительные данные — обсудим на консультации.</p>
+            <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <label class="check"><input type="checkbox" id="fConsent" required><span><span data-i18n="consent_pre">Я даю</span> <a href="docs/consent.html" target="_blank" rel="noopener" data-i18n="consent_link">согласие на обработку персональных данных</a> <span data-i18n="consent_post">для записи на консультацию.</span></span></label>
+            <p class="hint"><span data-i18n="privacy_pre">Подробнее —</span> <a href="docs/privacy.html" target="_blank" rel="noopener" data-i18n="footer_privacy">Политика обработки персональных данных</a></p>
+            <p id="formError" class="error" role="alert" hidden></p>
+            <button class="btn btn-primary" id="submitBtn" type="submit" data-i18n="booking_submit">Записаться</button>
+          </form>
+          <div id="success" class="success" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contacts" class="sec">
+  <div class="wrap">
+    <h2 class="h2" data-i18n="contacts_title">Напишите мне — чтобы начать</h2>
+    <p class="sub" data-i18n="contacts_subtitle">Удобные способы связи — без нервов и долгих ожиданий.</p>
+    <div class="chips">
+      <a class="btn btn-glass-light" href="https://t.me/psycho_julia" target="_blank" rel="noopener noreferrer" data-i18n="contact_tg">Написать в Telegram</a>
+      <a class="btn btn-glass-light" href="https://t.me/juliaturbasovabot" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot">Записаться через бот</a>
+      <a class="btn btn-glass-light" href="http://vk.com/write1105786199" target="_blank" rel="noopener noreferrer" data-i18n="contact_vk">Написать в ВКонтакте</a>
+      <a class="btn btn-glass-light" href="https://www.avito.ru/user/74664c97c73a208ea9275a5a7291e1ad/profile?src=sharing" target="_blank" rel="noopener noreferrer" data-i18n="contact_avito">Написать на Авито</a>
+    </div>
+    <h3 class="h3" data-i18n="channels_title">Каналы</h3>
+    <div class="chips">
+      <a class="btn btn-glass-light" href="https://t.me/berezhny_dialog" target="_blank" rel="noopener noreferrer" data-i18n="channel_tg">Telegram-канал</a>
+      <a class="btn btn-glass-light" href="https://vk.ru/club240296520" target="_blank" rel="noopener noreferrer" data-i18n="channel_vk">VK-группа</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p data-i18n-html="footer">©2026<br>Индивидуальные онлайн-консультации. С любовью к делу.</p>
+    <nav class="legal" aria-label="Legal">
+      <a href="docs/terms.html" data-i18n="footer_terms">Условия использования сайта</a>
+      <a href="docs/privacy.html" data-i18n="footer_privacy">Политика обработки персональных данных</a>
+      <a href="docs/consent.html" data-i18n="footer_consent">Согласие на обработку персональных данных</a>
+      <a href="docs/cookies.html" data-i18n="footer_cookies">Cookie и аналитика</a>
+      <button type="button" id="cookieSettings" data-i18n="cookie_settings">Настройки cookie</button>
+    </nav>
+  </div>
+</footer>
+
+<div id="cookieBar" class="glass glass-light cookie" role="dialog" aria-label="Cookie" hidden>
+  <p><span data-i18n="cookie_text">Мы используем Яндекс.Метрику для статистики посещений — только с вашего согласия. Необходимые данные (например, выбранный язык) сохраняются без согласия.</span> <a href="docs/cookies.html" data-i18n="more">Подробнее</a></p>
+  <div><button class="btn btn-primary btn-sm" id="cookieAccept" data-i18n="cookie_accept">Разрешить</button> <button class="btn btn-glass-light btn-sm" id="cookieDecline" data-i18n="cookie_decline">Отклонить</button></div>
+</div>
+</body>
+</html>
