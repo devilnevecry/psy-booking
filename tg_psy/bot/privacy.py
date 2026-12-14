@@ -7,6 +7,7 @@ logs or error messages.
 import logging
 import re
 import sqlite3
+import time
 from datetime import date as date_cls
 from datetime import datetime, timedelta
 from typing import Any
@@ -14,6 +15,15 @@ from typing import Any
 from bot import db
 
 logger = logging.getLogger(__name__)
+
+MAX_SEEN_RETENTION_DAYS = 7
+
+
+def prune_max_seen(path: str, now_ts: int | None = None) -> int:
+    """Drop MAX dedup markers older than a week (spool replay window)."""
+    cutoff = int(now_ts or time.time()) - MAX_SEEN_RETENTION_DAYS * 86400
+    return db.prune_meta_seen(path, cutoff)
+
 
 REF_PATTERN = re.compile(r"^[A-Z2-9]{6}$")
 NUMERIC_PATTERN = re.compile(r"^\d+$")

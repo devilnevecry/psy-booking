@@ -34,3 +34,67 @@ jobs:
           extensions: pdo_sqlite
       - name: Lint PHP files
         run: find app site -name '*.php' -print0 | xargs -0 -n 1 php -l
+
+  php-smoke:
+    name: PHP smoke + slots contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo_sqlite
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tg_psy/requirements.txt
+      - name: Install bot dependencies (for DB seeding)
+        run: python -m pip install -r tg_psy/requirements.txt
+      - name: Seed temp database
+        run: |
+          python3 - <<'PY'
+          import sys
+          from datetime import date, timedelta
+          sys.path.insert(0, "tg_psy")
+          from bot import config, db
+          p = "/tmp/psy-smoke.db"
+          db.init_db(p)
+          db.set_meta(p, "slot_minutes", "60")
+          db.set_meta(p, "days_ahead", "14")
+          db.set_meta(p, "min_lead_minutes", "0")
+          tomorrow = (date.today() + timedelta(days=1)).isoformat()
+          db.add_availability(p, tomorrow, "10:00", "12:00")
+          booking_id = db.create_channel_booking(
+              p, "telegram", "5550100", tomorrow, "11:00",
+              name="Smoke", consent_version=config.CONSENT_VERSION,
+          )
+          assert booking_id, "seed booking failed"
+          print("seeded", tomorrow, "booking", booking_id)
+          PY
+      - name: Write temp env file
+        run: |
+          printf '%s\n' \
+            'DB_PATH=/tmp/psy-smoke.db' \
+            'SITE_TZ=Europe/Moscow' \
+            'IP_HASH_SECRET=ci-smoke-secret' \
+            'TELEGRAM_BOT_URL=https://t.me/example_test_bot' \
+            'MAX_BOT_URL=https://max.ru/example_test_bot' \
+            > /tmp/psy.env
+      - name: Slots contract (PHP vs Python)
+        run: |
+          php tests/slots_contract.php tests/fixtures/slots_cases.json > /tmp/slots_out.json
+          python3 tests/check_slots_contract.py /tmp/slots_out.json
+      - name: Start PHP server and run smoke checks
+        run: |
+          APP_ENV_FILE=/tmp/psy.env php -S 127.0.0.1:8765 -t site > /tmp/php-server.log 2>&1 &
+          echo $! > /tmp/php.pid
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8765/api/health.php >/dev/null && break || sleep 1
+          done
+          python3 tests/php_smoke.py
+      - name: Stop PHP server
+        if: always()
+        run: |
+          kill "$(cat /tmp/php.pid)" 2>/dev/null || true
+          tail -n 30 /tmp/php-server.log || true

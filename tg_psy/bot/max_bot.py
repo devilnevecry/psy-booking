@@ -31,7 +31,7 @@ from typing import Any
 
 import aiohttp
 
-from bot import channel_flow, channels, config, db
+from bot import channel_flow, channels, config, db, redact
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +87,34 @@ def _seen(event_key: str) -> bool:
 def _mark_seen(event_key: str) -> None:
     if event_key:
         db.set_meta(config.DB_PATH, f"max_seen:{event_key}", int(time.time()))
+
+
+SPOOL_MAX_ATTEMPTS = 3
+
+
+def _spool_failure(db_path: str, incoming: str, failed_dir: str, name: str, exc: BaseException) -> bool:
+    """Count one processing failure; move the file to failed/ at the limit.
+
+    Returns True when the file was moved (the caller may continue with the
+    next spool file instead of retrying the same poison update forever).
+    """
+    attempts = db.bump_spool_attempts(db_path, name)
+    if attempts < SPOOL_MAX_ATTEMPTS:
+        return False
+    try:
+        os.replace(os.path.join(incoming, name), os.path.join(failed_dir, name))
+    except OSError:
+        return False
+    db.clear_spool_attempts(db_path, name)
+    db.add_admin_event(
+        db_path,
+        "channel_error",
+        "⚠️ <b>MAX: обновление перемещено в failed-spool</b>\n\n"
+        f"Файл: {redact.redact_text(name)}\n"
+        f"Попыток: {attempts}\n"
+        f"Причина: {redact.redact_text(exc.__class__.__name__)}",
+    )
+    return True
 
 
 async def process_update(session: aiohttp.ClientSession, update: dict[str, Any]) -> None:
@@ -161,7 +189,7 @@ async def _run_flow(
                 "channel_error",
                 "⚠️ <b>MAX: не удалось отправить сообщение</b>\n\n"
                 f"ID в канале: {user_id}\n"
-                f"Причина: {channels.plain(str(exc))[:120]}",
+                f"Причина: {channels.plain(redact.redact_text(str(exc)))[:120]}",
             )
             break
 
@@ -197,14 +225,17 @@ async def run() -> None:
                         if isinstance(update, dict):
                             await process_update(session, update)
                         os.unlink(path)
+                        db.clear_spool_attempts(config.DB_PATH, name)
                     except (OSError, ValueError) as exc:
                         logger.warning("MAX spool file %s is unreadable: %s", name, exc.__class__.__name__)
                         try:
                             os.replace(path, os.path.join(failed_dir, name))
                         except OSError:
                             pass
-                    except Exception:  # noqa: BLE001 - keep the watcher alive
+                    except Exception as exc:  # noqa: BLE001 - keep the watcher alive
                         logger.exception("MAX update processing failed; file kept for retry")
+                        if _spool_failure(config.DB_PATH, incoming, failed_dir, name, exc):
+                            continue
                         break
             except asyncio.CancelledError:
                 raise
@@ -263,6 +294,7 @@ async def cli(command: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(message)s")
+    redact.install_redaction()
     args = argv if argv is not None else sys.argv[1:]
     command = args[0] if args else "run"
     if command == "run":
