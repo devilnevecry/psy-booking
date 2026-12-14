@@ -70,7 +70,10 @@
 
   function channelUrl(channel) {
     if (!S.links || !S.links[channel] || !S.sel) return '';
+    // Telegram and MAX accept a start payload; VK community links cannot
+    // prefill a message, so VK opens the dialog without a preselected slot.
     if (channel === 'telegram') return withStart(S.links.telegram, tgPayload(S.sel.date, S.sel.time));
+    if (channel === 'max') return withStart(S.links.max, tgPayload(S.sel.date, S.sel.time));
     return S.links[channel];
   }
 

@@ -115,3 +115,28 @@ def test_unknown_action_returns_menu(path):
     reply = channel_flow.handle(path, "vk", "42", "Тест", "teleport")[0]
     assert "Не поняла" in reply[0]
     assert "book" in _buttons(reply)
+
+
+def _deep_payload(date: str, time: str) -> str:
+    return f"/start book_{date.replace('-', '')}_{time.replace(':', '')}"
+
+
+def test_deep_link_with_consent_goes_straight_to_confirm(path):
+    db.set_channel_consent(path, "max", "77", config.CONSENT_VERSION)
+    reply = channel_flow.handle(path, "max", "77", "Тест", _deep_payload(DATE, "10:00"))[0]
+    assert f"confirm|{DATE}|10:00" in _buttons(reply)
+
+
+def test_deep_link_without_consent_resumes_after_consent(path):
+    reply = channel_flow.handle(path, "vk", "42", "Тест", _deep_payload(DATE, "11:00"))[0]
+    assert "Согласие" in reply[0]
+    assert "consent|yes" in _buttons(reply)
+
+    after = channel_flow.handle(path, "vk", "42", "Тест", "consent|yes")[0]
+    assert f"confirm|{DATE}|11:00" in _buttons(after)
+
+
+def test_deep_link_invalid_payload_falls_back_to_welcome(path):
+    reply = channel_flow.handle(path, "vk", "42", "Тест", "/start book_99999999_9999")[0]
+    assert "confirm|" not in str(_buttons(reply))
+    assert "book" in _buttons(reply)

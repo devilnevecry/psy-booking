@@ -84,3 +84,39 @@ def test_send_unknown_channel():
 
     with pytest.raises(channels.ChannelError):
         asyncio.run(channels.send("fax", "1", "hi"))
+
+
+class _AdminBot:
+    def __init__(self, failing=()):
+        self.failing = set(failing)
+        self.sent = []
+
+    async def send_message(self, chat_id, text, parse_mode=None, disable_web_page_preview=None):
+        if chat_id in self.failing:
+            raise RuntimeError("blocked by user")
+        self.sent.append(chat_id)
+        return type("Msg", (), {"message_id": 7})()
+
+
+def test_send_admin_texts_partial_and_total_failure(monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(config, "ADMIN_IDS", (111, 222), raising=False)
+    bot = _AdminBot(failing={111})
+    delivered, error = asyncio.run(channels.send_admin_texts(bot, "<b>hi</b>"))
+    assert delivered is True
+    assert bot.sent == [222]
+
+    bot2 = _AdminBot(failing={111, 222})
+    delivered, error = asyncio.run(channels.send_admin_texts(bot2, "hi"))
+    assert delivered is False
+    assert error == "RuntimeError"
+
+
+def test_send_admin_texts_without_admins(monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(config, "ADMIN_IDS", (), raising=False)
+    delivered, error = asyncio.run(channels.send_admin_texts(_AdminBot(), "hi"))
+    assert delivered is False
+    assert error == "no admins configured"

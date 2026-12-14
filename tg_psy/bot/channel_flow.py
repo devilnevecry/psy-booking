@@ -77,6 +77,31 @@ CONSENT_BUTTONS: list[list[Button]] = [
 _BOOKING_ACTIONS = {"book", "my", "confirm", "date", "time"}
 
 
+def parse_start_payload(text: str | None) -> tuple[str, str] | None:
+    """Parse a website deep-link payload ``book_YYYYMMDD_HHMM`` from /start text."""
+    raw = (text or "").strip()
+    if not raw.startswith("/start"):
+        return None
+    parts = raw.split(maxsplit=1)
+    if len(parts) != 2:
+        return None
+    payload = parts[1].strip()
+    if not payload.startswith("book_"):
+        return None
+    stamp = payload[5:]
+    if len(stamp) != 13 or stamp[8] != "_":
+        return None
+    date = f"{stamp[0:4]}-{stamp[4:6]}-{stamp[6:8]}"
+    time = f"{stamp[9:11]}:{stamp[11:13]}"
+    if not _valid_date(date):
+        return None
+    return date, time
+
+
+def _pending_key(channel: str, user_id: str) -> str:
+    return f"channel_pending:{(channel or '').lower()}:{user_id}"
+
+
 def handle(
     path: str,
     channel: str,
@@ -88,6 +113,14 @@ def handle(
     action = (action or "").strip()
     lower = action.lower()
     db.upsert_channel_user(path, channel, user_id, name)
+
+    preset = parse_start_payload(action)
+    if preset:
+        preset_date, preset_time = preset
+        if not db.has_channel_consent(path, channel, user_id, config.CONSENT_VERSION):
+            db.set_meta(path, _pending_key(channel, user_id), f"{preset_date}|{preset_time}")
+            return [(CONSENT_TEXT, CONSENT_BUTTONS)]
+        return [_confirm_reply(path, preset_date, preset_time)]
 
     if lower in {"start", "/start", "menu", "/menu", "help", "/help"}:
         if lower in {"help", "/help"}:
@@ -122,6 +155,11 @@ def handle(
         verdict = lower.split("|", 1)[1]
         if verdict == "yes":
             db.set_channel_consent(path, channel, user_id, config.CONSENT_VERSION)
+            pending = db.get_meta(path, _pending_key(channel, user_id))
+            if pending and "|" in pending:
+                db.set_meta(path, _pending_key(channel, user_id), "")
+                pending_date, pending_time = pending.split("|", 1)
+                return [_confirm_reply(path, pending_date, pending_time)]
             return [("✅ Спасибо, согласие сохранено.\n\nВыберите дату консультации:", _dates_buttons(path))]
         return [(DECLINE_TEXT, MENU_BUTTONS)]
 

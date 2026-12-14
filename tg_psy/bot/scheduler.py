@@ -86,6 +86,48 @@ def _warn_once(key: str, text: str, booking_id: int | None = None) -> None:
     db.add_admin_event(config.DB_PATH, "meeting_notice", text, booking_id=booking_id)
 
 
+AMBIGUOUS_RENOTIFY_AFTER = timedelta(minutes=60)
+
+
+def _renotify_ambiguous(booking: dict, now: datetime) -> None:
+    """Remind the admin (hourly) about an ambiguous meeting that is still open."""
+    start = _start(booking)
+    if start is None or now >= start:
+        return
+    claimed = None
+    for field in ("meeting_claimed_at", "meeting_created_at", "created_at"):
+        raw = booking.get(field)
+        if raw:
+            try:
+                claimed = datetime.fromisoformat(str(raw))
+                break
+            except ValueError:
+                continue
+    if claimed is None or now - claimed < AMBIGUOUS_RENOTIFY_AFTER:
+        return
+    booking_id = int(booking["id"])
+    key = f"meeting_renotify:{booking_id}"
+    now_ts = int(time.time())
+    last = db.get_meta(config.DB_PATH, key)
+    if last:
+        try:
+            if now_ts - int(last) < 3600:
+                return
+        except ValueError:
+            pass
+    db.set_meta(config.DB_PATH, key, now_ts)
+    _notify(
+        booking,
+        "meeting_ambiguous",
+        "⏰ <b>Телемост: встреча всё ещё в неоднозначном состоянии</b>\n\n"
+        f"Запись №{booking_id}, {_slot(booking)}\n"
+        f"Клиент: {_client(booking)}\n\n"
+        "Проверьте Телемост: если встречи нет — "
+        f"<code>/meeting retry {booking_id}</code>, "
+        f"если есть — <code>/meeting resolve {booking_id} https://…</code>.",
+    )
+
+
 # ------------------------------------------------------------- meeting step
 async def _create_meeting(session, booking: dict) -> None:
     booking_id = int(booking["id"])
@@ -259,18 +301,11 @@ async def _deliver_admin_events(bot: Bot) -> None:
     if not config.ADMIN_IDS:
         return
     for event in db.admin_events_due(config.DB_PATH):
-        delivered = False
-        last_error = ""
-        for admin_id in config.ADMIN_IDS:
-            try:
-                await bot.send_message(admin_id, event["text"], parse_mode="HTML")
-                delivered = True
-            except Exception as exc:  # noqa: BLE001 - one admin may block the bot
-                last_error = exc.__class__.__name__
-                logger.warning("Admin event %s delivery failed: %s", event["id"], last_error)
+        delivered, last_error = await channels.send_admin_texts(bot, event["text"])
         if delivered:
             db.admin_event_sent(config.DB_PATH, int(event["id"]))
         else:
+            logger.warning("Admin event %s delivery failed: %s", event["id"], last_error)
             db.admin_event_failed(
                 config.DB_PATH, int(event["id"]), int(event["attempts"]), last_error
             )
@@ -311,6 +346,10 @@ async def _scan(bot: Bot, t_session, c_session) -> None:
         # A meeting already exists: deliver the link even if the start time has come.
         if state == "created":
             continue  # handled by meetings_to_notify
+
+        if state == "ambiguous":
+            _renotify_ambiguous(booking, now)
+            continue
 
         if state in TERMINAL_STATES or state == "failed_final":
             continue

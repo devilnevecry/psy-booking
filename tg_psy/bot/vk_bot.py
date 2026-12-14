@@ -15,11 +15,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from typing import Any
 
 import aiohttp
 
-from bot import channel_flow, channels, config
+from bot import channel_flow, channels, config, db
 
 logger = logging.getLogger(__name__)
 
@@ -172,6 +173,10 @@ async def run() -> None:
                 updates, server = await poll(session, server)
                 for update in updates:
                     await handle_update(session, update)
+                try:
+                    db.set_meta(config.DB_PATH, "hb_vk", int(time.time()))
+                except Exception:  # noqa: BLE001 - heartbeat must not kill polling
+                    pass
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - keep the bot alive

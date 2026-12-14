@@ -39,6 +39,7 @@ def main() -> int:
     check("health db", health.get("db") is True)
     check("health bot keys", set(health.get("bot", {})) >= {"ok", "loop_age_s", "telegram_check_age_s"})
     check("health outbox keys", set(health.get("outbox", {})) >= {"pending", "oldest_age_s"})
+    check("health channels keys", set(health.get("channels", {})) >= {"vk_age_s", "max_age_s", "scheduler_age_s", "max_spool_failed"})
 
     status, strict = get("/api/health.php?strict=1")
     check("health strict 503 without bot", status == 503, f"(got {status})")

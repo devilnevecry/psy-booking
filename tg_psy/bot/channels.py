@@ -20,7 +20,7 @@ from typing import Any
 
 import aiohttp
 
-from bot import config
+from bot import config, redact
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +84,26 @@ async def send(
     if channel == "max":
         return await _send_max(user_id, text, buttons, session)
     raise ChannelError(f"unknown channel: {channel}", retryable=False)
+
+
+async def send_admin_texts(bot: Any, text: str) -> tuple[bool, str]:
+    """Broadcast an HTML admin notification to all ``ADMIN_IDS`` via Telegram.
+
+    Returns ``(delivered_any, last_error_class)``. Single delivery path for
+    admin notifications (scheduler admin events; the outbox loop in main
+    still sends per-chat rows itself because it must record message ids).
+    """
+    if bot is None or not config.ADMIN_IDS:
+        return False, "no admins configured"
+    delivered = False
+    last_error = ""
+    for admin_id in config.ADMIN_IDS:
+        try:
+            await bot.send_message(admin_id, text, parse_mode="HTML", disable_web_page_preview=True)
+            delivered = True
+        except Exception as exc:  # noqa: BLE001 - one blocked admin must not stop the rest
+            last_error = redact.redact_text(exc.__class__.__name__)
+    return delivered, last_error
 
 
 # ------------------------------------------------------------------ telegram

@@ -8,7 +8,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
-from bot import config, db, keyboards, privacy
+from bot import channel_flow, config, db, keyboards, privacy
 from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, CONSENT_VERSION, DAYS_AHEAD, DB_PATH
 from bot.handlers import safe_send, safe_send_many, user_link
 from bot.slots import format_date_label, get_free_slots, is_slot_free, upcoming_dates
@@ -155,24 +155,8 @@ def _bookings_view(tg_id: int) -> tuple[str, InlineKeyboardMarkup]:
 
 
 def _parse_start_payload(text: str | None) -> tuple[str, str] | None:
-    """Parse the website deep link payload ``book_YYYYMMDD_HHMM``."""
-    raw = (text or "").strip()
-    if not raw.startswith("/start"):
-        return None
-    parts = raw.split(maxsplit=1)
-    if len(parts) != 2:
-        return None
-    payload = parts[1].strip()
-    if not payload.startswith("book_"):
-        return None
-    stamp = payload[5:]
-    if len(stamp) != 13 or stamp[8] != "_":
-        return None
-    date = f"{stamp[0:4]}-{stamp[4:6]}-{stamp[6:8]}"
-    time = f"{stamp[9:11]}:{stamp[11:13]}"
-    if not _is_valid_date(date):
-        return None
-    return date, time
+    """Parse the website deep link payload (shared with the channel flow)."""
+    return channel_flow.parse_start_payload(text)
 
 
 @router.message(CommandStart())
