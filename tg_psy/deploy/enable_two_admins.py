@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Enable multiple Telegram admins in the Julia Turbasova bot and website API.
 Run from the tg_psy project directory. Creates backups before modifying anything.
+
+Historical one-off migration script (multi-admin support is already in the
+codebase: ADMIN_ID accepts a comma-separated list). Kept for reference only.
 """
 from datetime import datetime
 from pathlib import Path

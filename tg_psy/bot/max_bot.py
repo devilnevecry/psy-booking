@@ -25,6 +25,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 import time
 from typing import Any
@@ -157,7 +158,10 @@ async def process_update(session: aiohttp.ClientSession, update: dict[str, Any])
         user_id = str(user.get("user_id") or "")
         if not user_id:
             return
-        await _run_flow(session, user_id, _display_name(user), "start")
+        # A website deep link may ride along as a start payload in the update.
+        match = re.search(r"book_\d{8}_\d{4}", json.dumps(update, ensure_ascii=False)[:4000])
+        action = f"/start {match.group(0)}" if match else "start"
+        await _run_flow(session, user_id, _display_name(user), action)
 
 
 def _display_name(user: dict[str, Any]) -> str | None:
@@ -241,6 +245,10 @@ async def run() -> None:
                 raise
             except Exception:  # noqa: BLE001
                 logger.exception("MAX spool watcher error")
+            try:
+                db.set_meta(config.DB_PATH, "hb_max", int(time.time()))
+            except Exception:  # noqa: BLE001 - heartbeat must not kill the watcher
+                pass
             await asyncio.sleep(config.MAX_SPOOL_POLL_SECONDS)
 
 

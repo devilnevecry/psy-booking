@@ -27,6 +27,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   privacy, migrations, main entry point, deep links).
 - Live site screenshots (desktop/mobile) under `docs/screenshots/`, embedded
   in the README.
+- Hardening pass: secret redaction in logs and stored errors, MAX spool
+  failure budget with admin alert and dedup-marker pruning, unified admin
+  sender in `channels.py`, config coherence checker + tests, hourly
+  re-notifications for ambiguous Telemost meetings, MAX deep-link slot
+  preselection (VK links cannot prefill), channel heartbeats in
+  `health.php`, Dependabot for pip/GitHub Actions, and PHP smoke + slots
+  contract CI jobs. Bot test suite: 137 tests.
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 

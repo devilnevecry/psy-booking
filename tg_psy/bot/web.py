@@ -115,6 +115,10 @@ def book_from_web(
 
     Either everything is stored (booking + outbox rows) or nothing is.
     Raises SlotGone / SlotTaken. A repeated ``idem_key`` returns the original booking.
+
+    Reference implementation retained for tests and the local dev server:
+    production website booking is disabled (410), bookings are created by
+    the bots via ``db.create_booking`` / ``db.create_channel_booking``.
     """
     now = now or datetime.now()
     connection = db._connect(path)
@@ -226,6 +230,8 @@ def outbox_ok(path: str, outbox_id: int) -> None:
 
 
 def outbox_fail(path: str, outbox_id: int, attempts: int, error: str, base: int = 10) -> None:
+    from bot.redact import redact_text
+
     delay = min(base * (2 ** min(attempts, 7)), 900)  # exponential backoff, max 15 min
     connection = db._connect(path)
     try:
@@ -233,7 +239,7 @@ def outbox_fail(path: str, outbox_id: int, attempts: int, error: str, base: int 
             connection.execute(
                 "UPDATE outbox SET attempts = attempts + 1, next_attempt_at = ?, last_error = ? "
                 "WHERE id = ?",
-                (int(time.time()) + delay, error[:200], outbox_id),
+                (int(time.time()) + delay, redact_text(error)[:200], outbox_id),
             )
     finally:
         connection.close()

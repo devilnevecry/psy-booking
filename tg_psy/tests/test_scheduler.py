@@ -228,3 +228,27 @@ def test_claim_is_atomic(path):
     booking_id = _booking(path)
     assert db.claim_meeting(path, booking_id, 0) is True
     assert db.claim_meeting(path, booking_id, 0) is False
+
+
+def test_ambiguous_meeting_renotifies_admin_once_per_hour(path):
+    booking_id = _booking(path)
+    claimed = (FROZEN_NOW - timedelta(hours=2)).isoformat(timespec="seconds")
+    connection = db._connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE bookings SET meeting_state = 'ambiguous', meeting_claimed_at = ? WHERE id = ?",
+                (claimed, booking_id),
+            )
+    finally:
+        connection.close()
+
+    _scan()
+    events = db.admin_events_due(path, now_ts=4102444800)
+    assert len(events) == 1
+    assert events[0]["kind"] == "meeting_ambiguous"
+    assert "/meeting retry" in events[0]["text"]
+    assert "/meeting resolve" in events[0]["text"]
+
+    _scan()  # hourly marker suppresses the duplicate reminder
+    assert len(db.admin_events_due(path, now_ts=4102444800)) == 1

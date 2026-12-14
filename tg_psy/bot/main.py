@@ -9,7 +9,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import ErrorEvent
 
-from bot import config, db, max_bot, privacy, redact, scheduler, vk_bot, web
+from bot import channels, config, db, max_bot, privacy, redact, scheduler, vk_bot, web
 from bot.handlers import admin, client
 
 logger = logging.getLogger(__name__)
@@ -57,8 +57,11 @@ async def background_loop(bot: Bot) -> None:
         try:
             for row in await asyncio.to_thread(web.outbox_due, path):
                 try:
-                    sent = await bot.send_message(
-                        row["chat_id"], web.render_notification(row), parse_mode="HTML"
+                    message_id = await channels.send(
+                        "telegram",
+                        str(row["chat_id"]),
+                        web.render_notification(row),
+                        telegram_bot=bot,
                     )
                     await asyncio.to_thread(web.outbox_ok, path, row["outbox_id"])
                     await asyncio.to_thread(
@@ -66,7 +69,7 @@ async def background_loop(bot: Bot) -> None:
                         path,
                         row["id"],
                         row["chat_id"],
-                        int(sent.message_id),
+                        int(message_id or 0),
                         "web_booking",
                     )
                     logger.info("Website booking %s: notification delivered", row["id"])
