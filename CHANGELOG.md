@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - This changelog, recording the current production state of the project as
   the baseline for future releases.
+- README: booking-flow sequence diagram and a roadmap section documenting
+  known gaps (PHP tests/CI, website self-service cancellation, ICS export,
+  session reminders, first release tag).
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 
