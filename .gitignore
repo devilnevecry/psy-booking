@@ -1,7 +1,14 @@
 # Secrets and local configuration
 .env
 **/.env
+.env.*
+**/.env.*
+!.env.example
 !**/.env.example
+
+# Private app runtime data (placeholder stays tracked)
+app/data/*
+!app/data/.gitkeep
 
 # Python
 .venv/
