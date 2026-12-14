@@ -67,7 +67,9 @@ def admin_menu_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="➕ Рабочие часы", callback_data="admin|hours")
     builder.button(text="📆 Расписание", callback_data="admin|schedule")
+    builder.button(text="🎥 Встречи", callback_data="admin|meetings")
     builder.button(text="🚫 Закрыть день", callback_data="admin|close")
+    builder.button(text="🗑 Удаление данных", callback_data="admin|erase")
     builder.adjust(1)
     return builder.as_markup()
 
@@ -128,5 +130,21 @@ def close_confirm_keyboard(date: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="✅ Да, закрыть", callback_data=f"close_yes|{date}")
     builder.button(text="⬅️ Отмена", callback_data="admin|menu")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def consent_keyboard(resume: str = "booking") -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="✅ Согласен(на)", callback_data=f"consent|yes|{resume}")
+    builder.button(text="❌ Не согласен(на)", callback_data=f"consent|no|{resume}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def delete_me_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🗑 Удалить мои данные", callback_data="delete_me|confirm")
+    builder.button(text="Отмена", callback_data="delete_me|cancel")
     builder.adjust(1)
     return builder.as_markup()

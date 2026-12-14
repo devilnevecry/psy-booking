@@ -55,7 +55,7 @@ def get_free_slots(
     now: datetime | None = None,
 ) -> list[str]:
     """Return free slots for a date, excluding booked, duplicate and past times."""
-    now = now or datetime.now()
+    now = now or config.now_local()
     earliest = None
     if date == now.date().isoformat():
         earliest = now.hour * 60 + now.minute + config.MIN_LEAD_MINUTES
@@ -88,8 +88,8 @@ def format_date_label(iso_date: str) -> str:
 
 
 def upcoming_dates(days_ahead: int) -> list[str]:
-    """Return ISO dates starting from today."""
-    today = date_cls.today()
+    """Return ISO dates starting from today (site time zone)."""
+    today = config.now_local().date()
     return [
         date_cls.fromordinal(today.toordinal() + offset).isoformat()
         for offset in range(days_ahead)

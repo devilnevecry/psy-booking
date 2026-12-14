@@ -5,8 +5,11 @@ opens/closes its own connection.
 """
 
 import sqlite3
+from datetime import date as date_cls
 from datetime import datetime
 from typing import Any
+
+from bot import config
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -48,7 +51,8 @@ def _connect(path: str) -> sqlite3.Connection:
 
 
 def _now() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    """Timestamp in the site's time zone (the DB stores local wall-clock time)."""
+    return config.now_local().isoformat(timespec="seconds")
 
 
 def _parse_time(value: str) -> int:
@@ -84,11 +88,51 @@ _WEB_COLUMNS = {
     "consent_version": "TEXT",
     "consent_at": "TEXT",
     "pii_purged_at": "TEXT",
+    "channel": "TEXT DEFAULT 'telegram'",
+    "channel_user_id": "TEXT",
+    "meeting_state": "TEXT",
+    "meeting_id": "TEXT",
+    "meeting_url": "TEXT",
+    "meeting_created_at": "TEXT",
+    "meeting_claimed_at": "TEXT",
+    "meeting_attempts": "INTEGER NOT NULL DEFAULT 0",
+    "meeting_next_attempt_at": "INTEGER NOT NULL DEFAULT 0",
+    "meeting_error": "TEXT",
+    "link_sent_at": "TEXT",
+    "link_error": "TEXT",
+    "link_attempts": "INTEGER NOT NULL DEFAULT 0",
+    "link_next_attempt_at": "INTEGER NOT NULL DEFAULT 0",
+}
+
+_USER_COLUMNS = {
+    "consent_version": "TEXT",
+    "consent_at": "TEXT",
 }
 
 _WEB_SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT OR IGNORE INTO meta (key, value) VALUES ('rev', '1');
+
+-- Metadata of booking notifications sent by the bot. Needed to delete or
+-- neutralise them after the retention period. Never stores message text.
+CREATE TABLE IF NOT EXISTS telegram_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER,
+    chat_id TEXT NOT NULL,
+    message_id INTEGER NOT NULL,
+    kind TEXT,
+    sent_at TEXT NOT NULL,
+    cleanup_due_at INTEGER,
+    deleted_at TEXT,
+    replaced_at TEXT,
+    failed_at TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    UNIQUE (chat_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS idx_telegram_messages_pending
+    ON telegram_messages (deleted_at, replaced_at, failed_at, next_attempt_at);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_idem ON bookings (idem_key);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_ref ON bookings (ref);
@@ -112,6 +156,38 @@ CREATE TABLE IF NOT EXISTS rate_limit (
     PRIMARY KEY (bucket, window)
 );
 
+-- One row per client of a non-Telegram channel (VK / MAX) or any future channel.
+-- Telegram users keep living in ``users`` for backwards compatibility.
+CREATE TABLE IF NOT EXISTS channel_users (
+    channel TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    name TEXT,
+    consent_version TEXT,
+    consent_at TEXT,
+    created_at TEXT,
+    PRIMARY KEY (channel, user_id)
+);
+
+-- Administrative events for the Telegram admin chat (meeting created / failed,
+-- link delivered / not delivered, channel errors). Delivered by the bot loop.
+CREATE TABLE IF NOT EXISTS admin_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL,
+    sent_at INTEGER,
+    failed_at TEXT,
+    last_error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_admin_events_pending
+    ON admin_events (sent_at, next_attempt_at);
+CREATE INDEX IF NOT EXISTS idx_bookings_channel
+    ON bookings (channel, channel_user_id);
+
+
 -- Revision counter: bumped by ANY writer (bot, website, manual sqlite3) whenever
 -- what visitors can see changes. The website uses it to order responses.
 CREATE TRIGGER IF NOT EXISTS rev_availability_i AFTER INSERT ON availability
@@ -133,7 +209,24 @@ def _migrate(connection: sqlite3.Connection) -> None:
     for column, ddl in _WEB_COLUMNS.items():
         if column not in existing:
             connection.execute(f"ALTER TABLE bookings ADD COLUMN {column} {ddl}")
+    existing_users = {row["name"] for row in connection.execute("PRAGMA table_info(users)")}
+    for column, ddl in _USER_COLUMNS.items():
+        if column not in existing_users:
+            connection.execute(f"ALTER TABLE users ADD COLUMN {column} {ddl}")
     connection.executescript(_WEB_SCHEMA)
+    # Older databases were created before admin_events had a give-up marker.
+    existing_events = {row["name"] for row in connection.execute("PRAGMA table_info(admin_events)")}
+    if "failed_at" not in existing_events:
+        connection.execute("ALTER TABLE admin_events ADD COLUMN failed_at TEXT")
+    # Backfill channel identity for pre-existing rows. Idempotent.
+    connection.execute(
+        "UPDATE bookings SET channel = 'web' "
+        "WHERE source = 'web' AND tg_id IS NULL AND (channel IS NULL OR channel = 'telegram')"
+    )
+    connection.execute(
+        "UPDATE bookings SET channel_user_id = CAST(tg_id AS TEXT) "
+        "WHERE tg_id IS NOT NULL AND (channel_user_id IS NULL OR channel_user_id = '')"
+    )
 
 
 def init_db(path: str) -> None:
@@ -183,6 +276,49 @@ def upsert_user(path: str, tg_id: int, name: str) -> None:
             )
     finally:
         connection.close()
+
+
+def get_user(path: str, tg_id: int) -> dict[str, Any] | None:
+    connection = _connect(path)
+    try:
+        row = connection.execute(
+            "SELECT tg_id, name, created_at, consent_version, consent_at "
+            "FROM users WHERE tg_id = ?",
+            (tg_id,),
+        ).fetchone()
+        return _row_to_dict(row)
+    finally:
+        connection.close()
+
+
+def set_user_consent(path: str, tg_id: int, version: str, accepted_at: str | None = None) -> None:
+    """Record consent (version + timestamp) for an existing or new user."""
+    stamp = accepted_at or _now()
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO users (tg_id, name, created_at, consent_version, consent_at)
+                VALUES (?, NULL, ?, ?, ?)
+                ON CONFLICT(tg_id) DO UPDATE SET
+                    consent_version = excluded.consent_version,
+                    consent_at = excluded.consent_at
+                """,
+                (tg_id, stamp, version, stamp),
+            )
+    finally:
+        connection.close()
+
+
+def has_consent(path: str, tg_id: int, version: str) -> bool:
+    """True only when the user accepted the *current* consent version."""
+    user = get_user(path, tg_id)
+    return bool(
+        user
+        and user.get("consent_version") == version
+        and user.get("consent_at")
+    )
 
 
 def add_availability(path: str, date: str, start: str, end: str) -> None:
@@ -240,10 +376,11 @@ def create_booking(path: str, tg_id: int, date: str, time: str) -> int | None:
         with connection:
             cursor = connection.execute(
                 """
-                INSERT INTO bookings (tg_id, date, time, status, created_at)
-                VALUES (?, ?, ?, 'active', ?)
+                INSERT INTO bookings
+                    (tg_id, date, time, status, created_at, source, channel, channel_user_id)
+                VALUES (?, ?, ?, 'active', ?, 'telegram', 'telegram', ?)
                 """,
-                (tg_id, date, time, _now()),
+                (tg_id, date, time, _now(), str(tg_id)),
             )
         return int(cursor.lastrowid)
     except sqlite3.IntegrityError:
@@ -277,7 +414,7 @@ def get_booking(path: str, booking_id: int) -> dict[str, Any] | None:
             """
             SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                    COALESCE(u.name, b.client_name) AS name,
-                   b.source, b.phone, b.social, b.ref
+                   b.source, b.phone, b.social, b.ref, b.pii_purged_at
             FROM bookings AS b
             LEFT JOIN users AS u ON u.tg_id = b.tg_id
             WHERE b.id = ?
@@ -297,7 +434,7 @@ def get_bookings_for_date(path: str, date: str) -> list[dict[str, Any]]:
             """
             SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                    COALESCE(u.name, b.client_name) AS name,
-                   b.source, b.phone, b.social, b.ref
+                   b.source, b.phone, b.social, b.ref, b.pii_purged_at
             FROM bookings AS b
             LEFT JOIN users AS u ON u.tg_id = b.tg_id
             WHERE b.date = ? AND b.status = 'active'
@@ -318,7 +455,7 @@ def get_user_bookings(path: str, tg_id: int) -> list[dict[str, Any]]:
             """
             SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                    COALESCE(u.name, b.client_name) AS name,
-                   b.source, b.phone, b.social, b.ref
+                   b.source, b.phone, b.social, b.ref, b.pii_purged_at
             FROM bookings AS b
             LEFT JOIN users AS u ON u.tg_id = b.tg_id
             WHERE b.tg_id = ?
@@ -340,7 +477,7 @@ def cancel_bookings_for_date(path: str, date: str) -> list[dict[str, Any]]:
                 """
                 SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                        COALESCE(u.name, b.client_name) AS name,
-                   b.source, b.phone, b.social, b.ref
+                       b.source, b.phone, b.social, b.ref, b.pii_purged_at
                 FROM bookings AS b
                 LEFT JOIN users AS u ON u.tg_id = b.tg_id
                 WHERE b.date = ? AND b.status = 'active'
@@ -357,5 +494,739 @@ def cancel_bookings_for_date(path: str, date: str) -> list[dict[str, Any]]:
                 (date,),
             )
         return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+# --------------------------------------------------------------- privacy / erase
+def get_booking_by_ref(path: str, ref: str) -> dict[str, Any] | None:
+    connection = _connect(path)
+    try:
+        row = connection.execute(
+            "SELECT id, tg_id, date, time, status, source, ref, pii_purged_at "
+            "FROM bookings WHERE ref = ?",
+            (ref,),
+        ).fetchone()
+        return _row_to_dict(row)
+    finally:
+        connection.close()
+
+
+def get_booking_ids_for_user(path: str, tg_id: int) -> list[int]:
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            "SELECT id FROM bookings WHERE tg_id = ? ORDER BY id", (tg_id,)
+        ).fetchall()
+        return [int(row["id"]) for row in rows]
+    finally:
+        connection.close()
+
+
+def erase_booking_pii(path: str, booking_id: int, now: datetime | None = None) -> dict[str, Any] | None:
+    """Erase personal fields of one booking and cancel it if still active.
+
+    Keeps the slot history (date, time, status, ref) needed by the schedule.
+    Returns the booking row as it was before erasure, or None when not found.
+    """
+    stamp = (now or datetime.now()).isoformat(timespec="seconds")
+    connection = _connect(path)
+    try:
+        with connection:
+            row = connection.execute(
+                "SELECT id, tg_id, date, time, status, source, ref, pii_purged_at "
+                "FROM bookings WHERE id = ?",
+                (booking_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            connection.execute(
+                """
+                UPDATE bookings
+                SET tg_id = NULL, client_name = NULL, client_surname = NULL,
+                    phone = NULL, social = NULL,
+                    status = CASE WHEN status = 'active' THEN 'cancelled' ELSE status END,
+                    pii_purged_at = COALESCE(pii_purged_at, ?)
+                WHERE id = ?
+                """,
+                (stamp, booking_id),
+            )
+        return dict(row)
+    finally:
+        connection.close()
+
+
+def delete_telegram_user(path: str, tg_id: int, now: datetime | None = None) -> list[int]:
+    """Erase a Telegram client's data, keeping only non-identifying slot history.
+
+    Active bookings are cancelled first (there is nobody left to attend them),
+    all personal fields and the Telegram id are removed, and the ``users`` row
+    is deleted. Returns the affected booking ids.
+    """
+    stamp = (now or config.now_local()).isoformat(timespec="seconds")
+    connection = _connect(path)
+    try:
+        with connection:
+            rows = connection.execute(
+                "SELECT id FROM bookings WHERE tg_id = ? ORDER BY id", (tg_id,)
+            ).fetchall()
+            booking_ids = [int(row["id"]) for row in rows]
+            connection.execute(
+                "UPDATE bookings SET status = 'cancelled' WHERE tg_id = ? AND status = 'active'",
+                (tg_id,),
+            )
+            connection.execute(
+                """
+                UPDATE bookings
+                SET tg_id = NULL, channel_user_id = NULL,
+                    client_name = NULL, client_surname = NULL,
+                    phone = NULL, social = NULL,
+                    meeting_id = NULL, meeting_url = NULL,
+                    meeting_error = NULL, link_error = NULL,
+                    pii_purged_at = COALESCE(pii_purged_at, ?)
+                WHERE tg_id = ?
+                """,
+                (stamp, tg_id),
+            )
+            connection.execute("DELETE FROM users WHERE tg_id = ?", (tg_id,))
+        return booking_ids
+    finally:
+        connection.close()
+
+
+# ------------------------------------------------- notification metadata
+def record_telegram_message(
+    path: str,
+    booking_id: int | None,
+    chat_id: int | str,
+    message_id: int,
+    kind: str = "booking",
+    now: datetime | None = None,
+) -> None:
+    """Remember a sent message so it can be removed after retention."""
+    stamp = (now or datetime.now()).isoformat(timespec="seconds")
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO telegram_messages
+                    (booking_id, chat_id, message_id, kind, sent_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(chat_id, message_id) DO NOTHING
+                """,
+                (booking_id, str(chat_id), int(message_id), kind, stamp),
+            )
+    finally:
+        connection.close()
+
+
+def queue_messages_for_bookings(path: str, booking_ids: list[int], due_at: int = 0) -> int:
+    """Make tracked messages of these bookings due for immediate cleanup."""
+    if not booking_ids:
+        return 0
+    connection = _connect(path)
+    try:
+        with connection:
+            total = 0
+            for booking_id in booking_ids:
+                cursor = connection.execute(
+                    "UPDATE telegram_messages SET cleanup_due_at = ?, next_attempt_at = 0 "
+                    "WHERE booking_id = ? AND deleted_at IS NULL AND failed_at IS NULL",
+                    (due_at, booking_id),
+                )
+                total += cursor.rowcount
+        return total
+    finally:
+        connection.close()
+
+
+def notifications_due(
+    path: str,
+    cutoff_date: str,
+    now_ts: int,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            """
+            SELECT m.id, m.booking_id, m.chat_id, m.message_id, m.attempts,
+                   b.date
+            FROM telegram_messages AS m
+            JOIN bookings AS b ON b.id = m.booking_id
+            WHERE m.deleted_at IS NULL AND m.replaced_at IS NULL
+              AND m.failed_at IS NULL AND m.next_attempt_at <= ?
+              AND (
+                    (m.cleanup_due_at IS NOT NULL AND m.cleanup_due_at <= ?)
+                    OR b.date < ?
+                  )
+            ORDER BY m.id LIMIT ?
+            """,
+            (now_ts, now_ts, cutoff_date, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def _finish_notification(path: str, message_row_id: int, column: str, now: datetime) -> None:
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                f"UPDATE telegram_messages SET {column} = ?, last_error = NULL WHERE id = ?",
+                (now.isoformat(timespec="seconds"), message_row_id),
+            )
+    finally:
+        connection.close()
+
+
+def notification_deleted(path: str, message_row_id: int, now: datetime | None = None) -> None:
+    _finish_notification(path, message_row_id, "deleted_at", now or datetime.now())
+
+
+def notification_replaced(path: str, message_row_id: int, now: datetime | None = None) -> None:
+    _finish_notification(path, message_row_id, "replaced_at", now or datetime.now())
+
+
+def notification_failed(
+    path: str,
+    message_row_id: int,
+    attempts: int,
+    error_kind: str,
+    max_attempts: int = 3,
+    now: datetime | None = None,
+) -> None:
+    """Record a failed cleanup attempt without ever storing message content."""
+    moment = now or datetime.now()
+    safe_error = (error_kind or "error")[:80]
+    connection = _connect(path)
+    try:
+        with connection:
+            if attempts + 1 >= max_attempts:
+                connection.execute(
+                    "UPDATE telegram_messages SET attempts = attempts + 1, "
+                    "failed_at = ?, last_error = ? WHERE id = ?",
+                    (moment.isoformat(timespec="seconds"), safe_error, message_row_id),
+                )
+            else:
+                delay = 60 * (2 ** attempts)
+                connection.execute(
+                    "UPDATE telegram_messages SET attempts = attempts + 1, "
+                    "next_attempt_at = ?, last_error = ? WHERE id = ?",
+                    (int(moment.timestamp()) + delay, safe_error, message_row_id),
+                )
+    finally:
+        connection.close()
+
+
+def notification_stats(path: str) -> dict[str, int]:
+    connection = _connect(path)
+    try:
+        row = connection.execute(
+            "SELECT COUNT(*) AS pending FROM telegram_messages "
+            "WHERE deleted_at IS NULL AND replaced_at IS NULL AND failed_at IS NULL"
+        ).fetchone()
+        failed = connection.execute(
+            "SELECT COUNT(*) AS c FROM telegram_messages WHERE failed_at IS NOT NULL"
+        ).fetchone()
+        return {"pending": int(row["pending"]), "failed": int(failed["c"])}
+    finally:
+        connection.close()
+
+
+# ------------------------------------------------------------ channel users
+def get_channel_user(path: str, channel: str, user_id: str) -> dict[str, Any] | None:
+    connection = _connect(path)
+    try:
+        row = connection.execute(
+            "SELECT channel, user_id, name, consent_version, consent_at, created_at "
+            "FROM channel_users WHERE channel = ? AND user_id = ?",
+            (channel, str(user_id)),
+        ).fetchone()
+        return _row_to_dict(row)
+    finally:
+        connection.close()
+
+
+def upsert_channel_user(path: str, channel: str, user_id: str, name: str | None) -> None:
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO channel_users (channel, user_id, name, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(channel, user_id) DO UPDATE SET
+                    name = COALESCE(excluded.name, channel_users.name)
+                """,
+                (channel, str(user_id), name, _now()),
+            )
+    finally:
+        connection.close()
+
+
+def set_channel_consent(
+    path: str,
+    channel: str,
+    user_id: str,
+    version: str,
+    accepted_at: str | None = None,
+) -> None:
+    stamp = accepted_at or _now()
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO channel_users
+                    (channel, user_id, name, consent_version, consent_at, created_at)
+                VALUES (?, ?, NULL, ?, ?, ?)
+                ON CONFLICT(channel, user_id) DO UPDATE SET
+                    consent_version = excluded.consent_version,
+                    consent_at = excluded.consent_at
+                """,
+                (channel, str(user_id), version, stamp, stamp),
+            )
+    finally:
+        connection.close()
+
+
+def has_channel_consent(path: str, channel: str, user_id: str, version: str) -> bool:
+    user = get_channel_user(path, channel, user_id)
+    return bool(
+        user and user.get("consent_version") == version and user.get("consent_at")
+    )
+
+
+# -------------------------------------------------------- bookings (channel)
+def create_channel_booking(
+    path: str,
+    channel: str,
+    user_id: str,
+    date: str,
+    time: str,
+    *,
+    name: str | None = None,
+    lang: str = "ru",
+    idem_key: str | None = None,
+    consent_version: str | None = None,
+) -> int | None:
+    """Reserve an active slot for any channel. ``None`` when the slot is taken.
+
+    The unique partial index ``idx_bookings_active_slot`` is the single
+    guarantee: two channels cannot take the same time, even concurrently.
+    """
+    stamp = _now()
+    connection = _connect(path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO bookings
+                    (tg_id, date, time, status, created_at, source, client_name,
+                     lang, ref, idem_key, consent_version, consent_at,
+                     channel, channel_user_id)
+                VALUES (?, ?, ?, 'active', ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
+                """,
+                (
+                    int(user_id) if channel == "telegram" and str(user_id).isdigit() else None,
+                    date,
+                    time,
+                    stamp,
+                    channel,
+                    name,
+                    lang,
+                    idem_key,
+                    consent_version,
+                    stamp if consent_version else None,
+                    channel,
+                    str(user_id),
+                ),
+            )
+        return int(cursor.lastrowid)
+    except sqlite3.IntegrityError:
+        return None
+    finally:
+        connection.close()
+
+
+def get_channel_bookings(
+    path: str, channel: str, user_id: str, active_only: bool = False
+) -> list[dict[str, Any]]:
+    connection = _connect(path)
+    try:
+        query = (
+            "SELECT id, date, time, status, channel, channel_user_id, ref "
+            "FROM bookings WHERE channel = ? AND channel_user_id = ? "
+        )
+        if active_only:
+            query += "AND status = 'active' "
+        query += "ORDER BY date, time"
+        rows = connection.execute(query, (channel, str(user_id))).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def get_booking_full(path: str, booking_id: int) -> dict[str, Any] | None:
+    connection = _connect(path)
+    try:
+        row = connection.execute(
+            """
+            SELECT b.*, COALESCE(u.name, b.client_name, cu.name) AS display_name
+            FROM bookings AS b
+            LEFT JOIN users AS u ON u.tg_id = b.tg_id
+            LEFT JOIN channel_users AS cu
+                   ON cu.channel = b.channel AND cu.user_id = b.channel_user_id
+            WHERE b.id = ?
+            """,
+            (booking_id,),
+        ).fetchone()
+        return _row_to_dict(row)
+    finally:
+        connection.close()
+
+
+def find_booking(path: str, identifier: str) -> dict[str, Any] | None:
+    """Find a booking by numeric id, by ref code, or by channel user id."""
+    identifier = (identifier or "").strip()
+    if not identifier:
+        return None
+    connection = _connect(path)
+    try:
+        if identifier.isdigit():
+            row = connection.execute(
+                "SELECT * FROM bookings WHERE id = ?", (int(identifier),)
+            ).fetchone()
+            if row:
+                return dict(row)
+            rows = connection.execute(
+                "SELECT * FROM bookings WHERE channel_user_id = ? ORDER BY id DESC",
+                (identifier,),
+            ).fetchall()
+            return dict(rows[0]) if len(rows) == 1 else None
+        row = connection.execute(
+            "SELECT * FROM bookings WHERE ref = ?", (identifier.upper(),)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+# -------------------------------------------------------------- meetings
+def active_bookings_between(path: str, start: str, end: str) -> list[dict[str, Any]]:
+    """Active bookings with ``start <= date <= end`` (inclusive ISO dates)."""
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            """
+            SELECT b.*, COALESCE(u.name, b.client_name, cu.name) AS display_name
+            FROM bookings AS b
+            LEFT JOIN users AS u ON u.tg_id = b.tg_id
+            LEFT JOIN channel_users AS cu
+                   ON cu.channel = b.channel AND cu.user_id = b.channel_user_id
+            WHERE b.status = 'active' AND b.date >= ? AND b.date <= ?
+            ORDER BY b.date, b.time, b.id
+            """,
+            (start, end),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def claim_meeting(path: str, booking_id: int, now_ts: int) -> bool:
+    """Atomically take the right to create a meeting for this booking."""
+    connection = _connect(path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                """
+                UPDATE bookings
+                SET meeting_state = 'creating',
+                    meeting_claimed_at = ?,
+                    meeting_attempts = meeting_attempts + 1,
+                    meeting_error = NULL
+                WHERE id = ? AND status = 'active'
+                  AND (meeting_state IS NULL
+                       OR (meeting_state = 'failed' AND meeting_next_attempt_at <= ?))
+                """,
+                (_now(), booking_id, now_ts),
+            )
+        return cursor.rowcount > 0
+    finally:
+        connection.close()
+
+
+def save_meeting(
+    path: str, booking_id: int, meeting_id: str, join_url: str, now: datetime | None = None
+) -> None:
+    stamp = (now or config.now_local()).isoformat(timespec="seconds")
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                """
+                UPDATE bookings
+                SET meeting_state = 'created', meeting_id = ?, meeting_url = ?,
+                    meeting_created_at = ?, meeting_error = NULL,
+                    link_sent_at = NULL, link_error = NULL,
+                    link_attempts = 0, link_next_attempt_at = 0
+                WHERE id = ?
+                """,
+                (meeting_id, join_url, stamp, booking_id),
+            )
+    finally:
+        connection.close()
+
+
+def fail_meeting(
+    path: str,
+    booking_id: int,
+    state: str,
+    error: str,
+    next_attempt_at: int | None = None,
+) -> None:
+    """``state`` is 'failed' (retry allowed) or 'ambiguous' (manual review)."""
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE bookings SET meeting_state = ?, meeting_error = ?, "
+                "meeting_next_attempt_at = ? WHERE id = ?",
+                (state, (error or "error")[:200], int(next_attempt_at or 0), booking_id),
+            )
+    finally:
+        connection.close()
+
+
+def mark_link_sent(path: str, booking_id: int, now: datetime | None = None) -> None:
+    stamp = (now or config.now_local()).isoformat(timespec="seconds")
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE bookings SET link_sent_at = ?, link_error = NULL, "
+                "link_next_attempt_at = 0 WHERE id = ?",
+                (stamp, booking_id),
+            )
+    finally:
+        connection.close()
+
+
+def mark_link_error(
+    path: str,
+    booking_id: int,
+    error: str,
+    *,
+    attempts: int = 0,
+    next_attempt_at: int = 0,
+) -> None:
+    """Record a delivery failure. ``next_attempt_at=0`` stops automatic retries."""
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE bookings SET link_error = ?, link_attempts = ?, "
+                "link_next_attempt_at = ? WHERE id = ?",
+                ((error or "error")[:200], int(attempts), int(next_attempt_at), booking_id),
+            )
+    finally:
+        connection.close()
+
+
+def meetings_to_notify(path: str, limit: int = 20, now_ts: int | None = None) -> list[dict[str, Any]]:
+    """Meetings created but whose join_url has not been delivered yet."""
+    now_ts = int(now_ts if now_ts is not None else datetime.now().timestamp())
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            """
+            SELECT b.*, COALESCE(u.name, b.client_name, cu.name) AS display_name
+            FROM bookings AS b
+            LEFT JOIN users AS u ON u.tg_id = b.tg_id
+            LEFT JOIN channel_users AS cu
+                   ON cu.channel = b.channel AND cu.user_id = b.channel_user_id
+            WHERE b.status = 'active'
+              AND b.meeting_state = 'created'
+              AND b.meeting_url IS NOT NULL
+              AND b.link_sent_at IS NULL
+              AND b.link_next_attempt_at <= ?
+            ORDER BY b.date, b.time, b.id
+            LIMIT ?
+            """,
+            (now_ts, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def stale_meeting_claims(path: str, older_than: str) -> list[dict[str, Any]]:
+    """Rows stuck in 'creating' (process died mid-request) for manual review."""
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            "SELECT id, date, time, channel, meeting_attempts, meeting_claimed_at "
+            "FROM bookings WHERE meeting_state = 'creating' "
+            "AND (meeting_claimed_at IS NULL OR meeting_claimed_at < ?)",
+            (older_than,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def set_meeting_state(path: str, booking_id: int, state: str, error: str | None = None) -> None:
+    """Set a terminal/notice state without touching stored meeting data."""
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE bookings SET meeting_state = ?, meeting_error = ? WHERE id = ?",
+                (state, (error or "")[:200] or None, booking_id),
+            )
+    finally:
+        connection.close()
+
+
+def reset_meeting(path: str, booking_id: int) -> None:
+    """Allow the scheduler to create the meeting again (admin action)."""
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE bookings SET meeting_state = NULL, meeting_attempts = 0, "
+                "meeting_next_attempt_at = 0, meeting_error = NULL, "
+                "meeting_claimed_at = NULL WHERE id = ?",
+                (booking_id,),
+            )
+    finally:
+        connection.close()
+
+
+def reset_link(path: str, booking_id: int) -> None:
+    """Allow the scheduler to deliver the stored join_url again (admin action)."""
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE bookings SET link_sent_at = NULL, link_error = NULL, "
+                "link_attempts = 0, link_next_attempt_at = 0 WHERE id = ?",
+                (booking_id,),
+            )
+    finally:
+        connection.close()
+
+
+# ---------------------------------------------------------- admin events
+def add_admin_event(
+    path: str,
+    kind: str,
+    text: str,
+    booking_id: int | None = None,
+    now: datetime | None = None,
+) -> int:
+    created = int((now or datetime.now()).timestamp())
+    connection = _connect(path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                "INSERT INTO admin_events (booking_id, kind, text, created_at, next_attempt_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (booking_id, kind, text, created, created),
+            )
+        return int(cursor.lastrowid)
+    finally:
+        connection.close()
+
+
+def admin_events_due(path: str, now_ts: int | None = None, limit: int = 20) -> list[dict[str, Any]]:
+    now_ts = int(now_ts if now_ts is not None else datetime.now().timestamp())
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            "SELECT * FROM admin_events WHERE sent_at IS NULL AND failed_at IS NULL "
+            "AND next_attempt_at <= ? ORDER BY id LIMIT ?",
+            (now_ts, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def admin_event_sent(path: str, event_id: int) -> None:
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE admin_events SET sent_at = ?, last_error = NULL WHERE id = ?",
+                (int(datetime.now().timestamp()), event_id),
+            )
+    finally:
+        connection.close()
+
+
+def admin_event_failed(path: str, event_id: int, attempts: int, error: str) -> None:
+    delay = min(30 * (2 ** min(attempts, 6)), 1800)
+    give_up = attempts + 1 >= 20
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE admin_events SET attempts = attempts + 1, next_attempt_at = ?, "
+                "last_error = ?, failed_at = ? WHERE id = ?",
+                (
+                    int(datetime.now().timestamp()) + delay,
+                    (error or "error")[:160],
+                    datetime.now().isoformat(timespec="seconds") if give_up else None,
+                    event_id,
+                ),
+            )
+    finally:
+        connection.close()
+
+
+def delete_channel_user_data(
+    path: str, channel: str, user_id: str, now: datetime | None = None
+) -> list[int]:
+    """Erase a VK/MAX client: cancel bookings, drop personal fields, delete profile."""
+    stamp = (now or datetime.now()).isoformat(timespec="seconds")
+    connection = _connect(path)
+    try:
+        with connection:
+            rows = connection.execute(
+                "SELECT id FROM bookings WHERE channel = ? AND channel_user_id = ? "
+                "AND status = 'active'",
+                (channel, str(user_id)),
+            ).fetchall()
+            booking_ids = [int(row["id"]) for row in rows]
+            connection.execute(
+                "UPDATE bookings SET status = 'cancelled', client_name = NULL, "
+                "client_surname = NULL, phone = NULL, social = NULL, "
+                "pii_purged_at = COALESCE(pii_purged_at, ?) "
+                "WHERE channel = ? AND channel_user_id = ? AND status = 'active'",
+                (stamp, channel, str(user_id)),
+            )
+            connection.execute(
+                "UPDATE bookings SET client_name = NULL, client_surname = NULL, "
+                "phone = NULL, social = NULL, meeting_id = NULL, meeting_url = NULL, "
+                "meeting_error = NULL, link_error = NULL, "
+                "pii_purged_at = COALESCE(pii_purged_at, ?) "
+                "WHERE channel = ? AND channel_user_id = ?",
+                (stamp, channel, str(user_id)),
+            )
+            for booking_id in booking_ids:
+                connection.execute(
+                    "UPDATE admin_events SET text = ? WHERE booking_id = ?",
+                    (f"Запись №{booking_id} · данные удалены", booking_id),
+                )
+            connection.execute(
+                "DELETE FROM channel_users WHERE channel = ? AND user_id = ?",
+                (channel, str(user_id)),
+            )
+        return booking_ids
     finally:
         connection.close()
