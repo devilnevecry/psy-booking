@@ -9,7 +9,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import ErrorEvent
 
-from bot import config, db, max_bot, privacy, scheduler, vk_bot, web
+from bot import config, db, max_bot, privacy, redact, scheduler, vk_bot, web
 from bot.handlers import admin, client
 
 logger = logging.getLogger(__name__)
@@ -105,6 +105,9 @@ async def background_loop(bot: Bot) -> None:
                         bot_erased["bookings"],
                         bot_erased["users"],
                     )
+                seen_pruned = await asyncio.to_thread(privacy.prune_max_seen, path)
+                if seen_pruned:
+                    logger.info("MAX dedup markers pruned: %d", seen_pruned)
                 cleaned = await privacy.cleanup_due_messages(
                     bot, path, config.BOT_RETENTION_DAYS
                 )
@@ -163,6 +166,7 @@ async def main() -> None:
         level=logging.INFO,
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
     )
+    redact.install_redaction()
 
     if not config.BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN is not set. Fill in the .env file.")

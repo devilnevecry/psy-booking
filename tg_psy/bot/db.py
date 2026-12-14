@@ -990,13 +990,15 @@ def fail_meeting(
     next_attempt_at: int | None = None,
 ) -> None:
     """``state`` is 'failed' (retry allowed) or 'ambiguous' (manual review)."""
+    from bot.redact import redact_text
+
     connection = _connect(path)
     try:
         with connection:
             connection.execute(
                 "UPDATE bookings SET meeting_state = ?, meeting_error = ?, "
                 "meeting_next_attempt_at = ? WHERE id = ?",
-                (state, (error or "error")[:200], int(next_attempt_at or 0), booking_id),
+                (state, redact_text(error or "error")[:200], int(next_attempt_at or 0), booking_id),
             )
     finally:
         connection.close()
@@ -1025,13 +1027,15 @@ def mark_link_error(
     next_attempt_at: int = 0,
 ) -> None:
     """Record a delivery failure. ``next_attempt_at=0`` stops automatic retries."""
+    from bot.redact import redact_text
+
     connection = _connect(path)
     try:
         with connection:
             connection.execute(
                 "UPDATE bookings SET link_error = ?, link_attempts = ?, "
                 "link_next_attempt_at = ? WHERE id = ?",
-                ((error or "error")[:200], int(attempts), int(next_attempt_at), booking_id),
+                (redact_text(error or "error")[:200], int(attempts), int(next_attempt_at), booking_id),
             )
     finally:
         connection.close()
@@ -1170,6 +1174,8 @@ def admin_event_sent(path: str, event_id: int) -> None:
 
 
 def admin_event_failed(path: str, event_id: int, attempts: int, error: str) -> None:
+    from bot.redact import redact_text
+
     delay = min(30 * (2 ** min(attempts, 6)), 1800)
     give_up = attempts + 1 >= 20
     connection = _connect(path)
@@ -1180,7 +1186,7 @@ def admin_event_failed(path: str, event_id: int, attempts: int, error: str) -> N
                 "last_error = ?, failed_at = ? WHERE id = ?",
                 (
                     int(datetime.now().timestamp()) + delay,
-                    (error or "error")[:160],
+                    redact_text(error or "error")[:160],
                     datetime.now().isoformat(timespec="seconds") if give_up else None,
                     event_id,
                 ),
@@ -1228,5 +1234,67 @@ def delete_channel_user_data(
                 (channel, str(user_id)),
             )
         return booking_ids
+    finally:
+        connection.close()
+
+
+def prune_meta_seen(path: str, cutoff_ts: int) -> int:
+    """Delete stale MAX dedup markers (``max_seen:*`` epoch values)."""
+    connection = _connect(path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                "DELETE FROM meta WHERE key LIKE 'max_seen:%' "
+                "AND value NOT GLOB '*[^0-9]*' AND CAST(value AS INTEGER) < ?",
+                (int(cutoff_ts),),
+            )
+            return int(cursor.rowcount or 0)
+    finally:
+        connection.close()
+
+
+def bump_spool_attempts(path: str, name: str) -> int:
+    """Increment the failure counter for one MAX spool file; return it."""
+    key = f"spool_fail:{name}"
+    connection = _connect(path)
+    try:
+        with connection:
+            row = connection.execute(
+                "SELECT value FROM meta WHERE key = ?", (key,)
+            ).fetchone()
+            try:
+                attempts = int(row["value"]) if row else 0
+            except (TypeError, ValueError):
+                attempts = 0
+            attempts += 1
+            connection.execute(
+                "INSERT INTO meta (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, str(attempts)),
+            )
+            return attempts
+    finally:
+        connection.close()
+
+
+def clear_spool_attempts(path: str, name: str) -> None:
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "DELETE FROM meta WHERE key = ?", (f"spool_fail:{name}",)
+            )
+    finally:
+        connection.close()
+
+
+def spool_failed_count(path: str) -> int:
+    """How many spool files currently carry a failure counter."""
+    connection = _connect(path)
+    try:
+        row = connection.execute(
+            "SELECT COUNT(*) AS n FROM meta WHERE key LIKE 'spool_fail:%'"
+        ).fetchone()
+        return int(row["n"])
     finally:
         connection.close()

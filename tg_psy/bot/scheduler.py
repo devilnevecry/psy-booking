@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 
 from aiogram import Bot
 
-from bot import channels, config, db, telemost
+from bot import channels, config, db, redact, telemost
 from bot.slots import format_date_label
 
 logger = logging.getLogger(__name__)
@@ -105,7 +105,7 @@ async def _create_meeting(session, booking: dict) -> None:
             "❌ <b>Телемост: ошибка авторизации</b>\n\n"
             f"Запись №{booking_id}, {_slot(booking)}\n"
             f"Клиент: {_client(booking)}\n"
-            f"Ошибка: {html.escape(str(exc))[:160]}\n\n"
+            f"Ошибка: {html.escape(redact.redact_text(str(exc)))[:160]}\n\n"
             "Автоповторы отключены. Проверьте TELEMOST_OAUTH_TOKEN и права "
             "приложения (telemost-api:conferences.create).",
         )
@@ -118,7 +118,7 @@ async def _create_meeting(session, booking: dict) -> None:
             "⚠️ <b>Телемост: неоднозначный результат</b>\n\n"
             f"Запись №{booking_id}, {_slot(booking)}\n"
             f"Клиент: {_client(booking)}\n"
-            f"Ошибка: {html.escape(str(exc))[:160]}\n\n"
+            f"Ошибка: {html.escape(redact.redact_text(str(exc)))[:160]}\n\n"
             "Встреча могла быть создана. Автоповтор отключён, чтобы не "
             "создавать дубликаты. Проверьте конференции в Яндекс Телемосте "
             "и при необходимости создайте ссылку вручную.",
@@ -139,7 +139,7 @@ async def _create_meeting(session, booking: dict) -> None:
                 f"Клиент: {_client(booking)}\n"
                 f"Попытка {attempts} из {config.MEETING_MAX_ATTEMPTS}, "
                 f"повтор через {delay} с.\n"
-                f"Ошибка: {html.escape(str(exc))[:160]}",
+                f"Ошибка: {html.escape(redact.redact_text(str(exc)))[:160]}",
             )
         else:
             db.fail_meeting(config.DB_PATH, booking_id, "failed_final", str(exc))
@@ -150,7 +150,7 @@ async def _create_meeting(session, booking: dict) -> None:
                 f"Запись №{booking_id}, {_slot(booking)}\n"
                 f"Клиент: {_client(booking)}\n"
                 f"Попыток: {attempts}.\n"
-                f"Ошибка: {html.escape(str(exc))[:160]}\n\n"
+                f"Ошибка: {html.escape(redact.redact_text(str(exc)))[:160]}\n\n"
                 "Создайте встречу и отправьте ссылку клиенту вручную.",
             )
         return
@@ -235,7 +235,7 @@ async def _deliver_link(bot: Bot, session, booking: dict) -> None:
                 f"Запись №{booking_id}, {_slot(booking)}\n"
                 f"Клиент: {_client(booking)}\n"
                 f"Попытка {attempts} из {LINK_MAX_ATTEMPTS}.\n"
-                f"Ошибка: {html.escape(str(exc))[:160]}\n\n"
+                f"Ошибка: {html.escape(redact.redact_text(str(exc)))[:160]}\n\n"
                 "Ссылка (можно отправить вручную):\n"
                 f"{html.escape(str(booking.get('meeting_url')))}",
             )

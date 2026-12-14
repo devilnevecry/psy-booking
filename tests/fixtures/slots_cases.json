@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "name": "basic_two_windows",
+      "now": "2026-12-20T09:30:00",
+      "date": "2026-12-21",
+      "slot_minutes": 60,
+      "lead_minutes": 0,
+      "windows": [{"start": "10:00", "end": "12:00"}, {"start": "16:00", "end": "17:00"}],
+      "expected": ["10:00", "11:00", "16:00"]
+    },
+    {
+      "name": "odd_window_30",
+      "now": "2026-12-20T09:30:00",
+      "date": "2026-12-21",
+      "slot_minutes": 30,
+      "lead_minutes": 0,
+      "windows": [{"start": "10:15", "end": "11:00"}],
+      "expected": ["10:15"]
+    },
+    {
+      "name": "today_lead_filter",
+      "now": "2026-12-20T09:30:00",
+      "date": "2026-12-20",
+      "slot_minutes": 60,
+      "lead_minutes": 60,
+      "windows": [{"start": "10:00", "end": "13:00"}],
+      "expected": ["11:00", "12:00"]
+    },
+    {
+      "name": "overlap_dedup_sort",
+      "now": "2026-12-20T09:30:00",
+      "date": "2026-12-21",
+      "slot_minutes": 30,
+      "lead_minutes": 0,
+      "windows": [{"start": "11:00", "end": "12:00"}, {"start": "10:00", "end": "11:30"}],
+      "expected": ["10:00", "10:30", "11:00", "11:30"]
+    },
+    {
+      "name": "window_shorter_than_slot",
+      "now": "2026-12-20T09:30:00",
+      "date": "2026-12-21",
+      "slot_minutes": 60,
+      "lead_minutes": 0,
+      "windows": [{"start": "10:00", "end": "10:30"}],
+      "expected": []
+    },
+    {
+      "name": "past_date",
+      "now": "2026-12-20T09:30:00",
+      "date": "2026-12-19",
+      "slot_minutes": 60,
+      "lead_minutes": 0,
+      "windows": [{"start": "10:00", "end": "12:00"}],
+      "expected": []
+    }
+  ]
+}
