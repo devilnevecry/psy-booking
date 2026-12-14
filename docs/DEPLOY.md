@@ -222,7 +222,7 @@ sudo systemctl restart julia-bot
 
 Схема мигрирует автоматически при старте бота (только добавление колонок и индексов).
 После обновления проверьте `/api/health.php`. Если менялись формулировки согласия —
-поднимите `CONSENT_VERSION` в `app/bootstrap.php`, `site/js/booking.js` и в документах
+поднимите `CONSENT_VERSION` в `app/bootstrap.php`, `tg_psy/bot/config.py` и в документах
 `site/docs/`.
 
 Откат: `git checkout <previous-tag-or-commit>` и повторный рестарт.

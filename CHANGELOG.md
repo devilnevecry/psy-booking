@@ -15,6 +15,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   session reminders, first release tag).
 - CI workflow (`.github/workflows/ci.yml`): bot pytest suite plus `php -l`
   syntax lint for the PHP layer on every push/PR to `main`.
+- Synced the production server code (2026-12-14 dump) into the repository:
+  multi-channel booking (Telegram + VK Long Poll + MAX webhook via a PHP
+  spool), a shared channel-flow engine for VK/MAX, website booking disabled
+  in favour of bot confirmation (`book.php` returns 410, bot links via
+  `api/links.php`), Yandex Telemost meeting links delivered 15 minutes
+  before each consultation by the scheduler, privacy retention/erasure
+  across channels, `enable_two_admins.py`, and legal/site updates.
+  Server secrets, databases, logs and caches from the dump were not transferred.
+- Bot test suite grew from 44 to 119 tests (channels, scheduler, Telemost,
+  privacy, migrations, main entry point, deep links).
+- Live site screenshots (desktop/mobile) under `docs/screenshots/`, embedded
+  in the README.
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 
@@ -42,7 +54,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Known gaps (tracked in RELEASE_AUDIT.md, not yet implemented)
 
-- No automated tests or CI for the PHP layer.
-- Website-originated bookings cannot be cancelled by the client online;
-  the psychologist cancels them in the bot and contacts the client manually.
-- No client reminders before a session and no calendar (ICS) export yet.
+- No functional tests for the PHP layer yet (CI runs the bot pytest suite
+  plus `php -l` syntax lint only).
+- Website booking is disabled (410); clients book and cancel self-service
+  inside their bot (Telegram / VK / MAX).
+- Telemost join links are delivered 15 minutes before sessions; there are
+  no 24-hour reminders and no calendar (ICS) export yet.

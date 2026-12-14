@@ -9,7 +9,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import ErrorEvent
 
-from bot import config, db, web
+from bot import config, db, max_bot, privacy, scheduler, vk_bot, web
 from bot.handlers import admin, client
 
 logger = logging.getLogger(__name__)
@@ -57,10 +57,18 @@ async def background_loop(bot: Bot) -> None:
         try:
             for row in await asyncio.to_thread(web.outbox_due, path):
                 try:
-                    await bot.send_message(
+                    sent = await bot.send_message(
                         row["chat_id"], web.render_notification(row), parse_mode="HTML"
                     )
                     await asyncio.to_thread(web.outbox_ok, path, row["outbox_id"])
+                    await asyncio.to_thread(
+                        db.record_telegram_message,
+                        path,
+                        row["id"],
+                        row["chat_id"],
+                        int(sent.message_id),
+                        "web_booking",
+                    )
                     logger.info("Website booking %s: notification delivered", row["id"])
                 except Exception as exc:  # noqa: BLE001 - retry later with backoff
                     await asyncio.to_thread(
@@ -88,10 +96,66 @@ async def background_loop(bot: Bot) -> None:
                 )
                 if erased:
                     logger.info("Retention: personal data erased in %d website booking(s)", erased)
+                bot_erased = await asyncio.to_thread(
+                    privacy.purge_telegram_pii, path, config.BOT_RETENTION_DAYS
+                )
+                if bot_erased["bookings"] or bot_erased["users"]:
+                    logger.info(
+                        "Retention: anonymised %d Telegram booking(s), deleted %d user profile(s)",
+                        bot_erased["bookings"],
+                        bot_erased["users"],
+                    )
+                cleaned = await privacy.cleanup_due_messages(
+                    bot, path, config.BOT_RETENTION_DAYS
+                )
+                if any(cleaned.values()):
+                    logger.info(
+                        "Notification cleanup: deleted=%d replaced=%d failed=%d",
+                        cleaned["deleted"],
+                        cleaned["replaced"],
+                        cleaned["failed"],
+                    )
             await asyncio.to_thread(db.set_meta, path, "hb_work", int(now))
         except Exception:  # noqa: BLE001
             logger.exception("background loop error")
         await asyncio.sleep(config.OUTBOX_POLL_SECONDS)
+
+
+async def clear_webhook(bot: Bot, attempts: int = 6) -> None:
+    """Best-effort webhook removal before Long Polling starts.
+
+    The hosting network sometimes times out on the first Telegram calls right
+    after a restart. Polling works even without this call, so after a few
+    retries we log a warning and continue instead of crashing the process.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            await bot.delete_webhook(drop_pending_updates=True)
+            return
+        except Exception as exc:  # noqa: BLE001 - start polling anyway
+            logger.warning(
+                "delete_webhook failed (attempt %s/%s): %s", attempt, attempts, exc
+            )
+            if attempt < attempts:
+                await asyncio.sleep(min(5 * attempt, 20))
+    logger.warning("Continuing without delete_webhook; polling may report conflicts")
+
+
+async def supervise(name: str, factory) -> None:
+    """Run a background service; restart it after an unexpected crash.
+
+    A normal return means the service is disabled (e.g. no VK/MAX token), so it
+    is not restarted — that would only spam the log every 10 seconds.
+    """
+    while True:
+        try:
+            await factory()
+            return
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - one channel must not stop the others
+            logger.exception("%s crashed; restarting in 10 s", name)
+        await asyncio.sleep(10)
 
 
 async def main() -> None:
@@ -118,14 +182,22 @@ async def main() -> None:
     dispatcher.include_router(admin.router)
     dispatcher.include_router(client.router)
 
-    await bot.delete_webhook(drop_pending_updates=True)
+    await clear_webhook(bot)
     logger.info("Bot started")
 
     background = asyncio.create_task(background_loop(bot))
+    services = [
+        asyncio.create_task(supervise("scheduler", lambda: scheduler.run(bot))),
+        asyncio.create_task(supervise("vk_bot", vk_bot.run)),
+        asyncio.create_task(supervise("max_bot", max_bot.run)),
+    ]
     try:
         await dispatcher.start_polling(bot)
     finally:
         background.cancel()
+        for service in services:
+            service.cancel()
+        await asyncio.gather(background, *services, return_exceptions=True)
         await bot.session.close()
 
 

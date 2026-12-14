@@ -28,7 +28,15 @@
       if (v != null) el.setAttribute('aria-label', v);
     });
     all('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
-    document.title = lang === 'ru' ? 'Юлия Турбасова — психолог' : window.I18N_EN.page_title;
+    document.title = lang === 'ru' ? 'Юлия Турбасова — психолог, онлайн-консультации для взрослых' : window.I18N_EN.page_title;
+    var desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', lang === 'ru'
+      ? 'Юлия Турбасова (Турбасова Юлия Игоревна) — психолог. Индивидуальные онлайн-консультации для взрослых по всему миру: тревога, отношения, поиск опор. Запись онлайн.'
+      : window.I18N_EN.page_description);
+    var ogTitle = document.querySelector('meta[property="og:title"]');
+    var ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogTitle) ogTitle.setAttribute('content', lang === 'ru' ? 'Юлия Турбасова — психолог, онлайн-консультации для взрослых' : window.I18N_EN.page_title);
+    if (ogDesc) ogDesc.setAttribute('content', lang === 'ru' ? 'Индивидуальные онлайн-консультации для взрослых по всему миру. Юлия Турбасова — психолог. Запись онлайн.' : window.I18N_EN.page_description);
     store.set('lang', lang);
     document.dispatchEvent(new CustomEvent('langchange', { detail: lang }));
   }

@@ -23,12 +23,12 @@ function cfg(string $k, string $default = ''): string {
     return app_env()[$k] ?? $default;
 }
 date_default_timezone_set(cfg('SITE_TZ', 'Europe/Moscow'));
-const CONSENT_VERSION = 'consent-2026-10-21';
+const CONSENT_VERSION = 'consent-2026-10-28';
 
 function db(): PDO {
     static $pdo = null;
     if ($pdo) return $pdo;
-    $path = cfg('DB_PATH', __DIR__ . '/../tg_psy/bookings.db');
+    $path = cfg('DB_PATH', __DIR__ . '/../../tg_psy/bookings.db');
     $pdo = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $pdo->exec('PRAGMA busy_timeout=8000');

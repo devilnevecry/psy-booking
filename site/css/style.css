@@ -84,7 +84,6 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.08}
 .card:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(43,32,40,.1)}
 .card h3{font-size:1.35rem}.card p{margin:0}.card.flat{background:rgba(255,253,246,.7)}
 .card-feat{background:var(--forest);color:var(--white);border-color:transparent;border-radius:46px 22px 46px 22px}
-.badge{position:absolute;top:-14px;right:20px;background:var(--leaf);color:#14260f;font-weight:800;font-size:.8rem;padding:.3rem .8rem;border-radius:99px}
 .pills{display:flex;gap:.4rem;flex-wrap:wrap}.pill{font-size:.82rem;font-weight:700;padding:.2rem .75rem;border-radius:99px;background:var(--cream);color:var(--ink)}
 .card-feat .pill{background:rgba(255,255,255,.16);color:var(--white)}
 .price{font-size:2.1rem!important;font-weight:800;letter-spacing:-.03em;margin-top:auto!important;padding-top:.6rem!important}
@@ -125,12 +124,15 @@ details p{margin:0 0 1.2rem}
 .slot:hover:not(:disabled){background:rgba(255,255,255,.28)}.slot.sel{background:var(--leaf);color:#14260f;border-color:var(--leaf)}
 .slot.taken{text-decoration:line-through;opacity:.5;cursor:not-allowed}
 .form{display:grid;gap:.8rem}.selected{margin:0;font-weight:800;font-size:1.1rem}
+.channel-pick{display:flex;flex-direction:column;gap:.8rem;margin-top:.4rem}
+.bot-links{display:flex;flex-wrap:wrap;gap:.6rem}
+.bot-links .btn{flex:1 1 220px;justify-content:center;text-align:center}
 .form label{display:grid;gap:.35rem;font-weight:600;font-size:.95rem;min-width:0}
 .form .fl{display:flex;gap:.25rem;align-items:baseline;flex-wrap:wrap}
 .form .fl i{font-style:normal;color:var(--leaf)}
 .form input:not([type=checkbox]){min-height:48px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(255,253,246,.94);padding:.5rem 1rem;font:400 1rem var(--font);color:var(--ink);width:100%;min-width:0}
 .form .check{display:flex;gap:.7rem;align-items:flex-start;font-weight:500}.check input{width:24px;height:24px;margin-top:.15rem;accent-color:var(--leaf);flex:none}
-.hint{margin:0;font-size:.88rem;opacity:.9}.form a,.panel a{color:#d9ecb4}
+.hint{margin:0;font-size:.88rem;opacity:.9}.form a:not(.btn),.panel a:not(.btn){color:#d9ecb4}
 .error{margin:0;padding:.7rem 1rem;border-radius:14px;background:#f6d9cf;color:#5a1d10;font-weight:700}
 .success{padding:1.2rem 1.4rem;border-radius:20px;background:rgba(242,233,211,.96);color:var(--ink);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:.7rem}
@@ -162,7 +164,6 @@ details p{margin:0 0 1.2rem}
   .card{padding:1.3rem;border-radius:22px}
   .card h3{font-size:1.18rem}
   .price{font-size:1.9rem!important}
-  .badge{top:-12px;right:14px;font-size:.74rem}
   .steps li{padding:1.1rem}
   .steps{gap:.9rem}
   details{padding:0 1.1rem}

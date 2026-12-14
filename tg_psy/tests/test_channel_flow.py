@@ -1,0 +1,117 @@
+"""Shared VK/MAX conversation: consent, slot reservation, cancellation, erasure."""
+
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from bot import channel_flow, config, db
+
+DATE = (config.now_local().date() + timedelta(days=3)).isoformat()
+
+
+@pytest.fixture()
+def path(tmp_path: Path) -> str:
+    p = str(tmp_path / "flow.db")
+    db.init_db(p)
+    db.add_availability(p, DATE, "10:00", "13:00")
+    return p
+
+
+def _buttons(reply):
+    return [button["payload"] for row in (reply[1] or []) for button in row]
+
+
+def test_booking_is_blocked_until_consent(path):
+    reply = channel_flow.handle(path, "vk", "42", "Тест", "book")[0]
+    assert "Согласие" in reply[0]
+    assert "consent|yes" in _buttons(reply)
+    assert db.get_channel_bookings(path, "vk", "42", active_only=True) == []
+
+
+def test_full_booking_flow_and_duplicate_protection(path):
+    channel_flow.handle(path, "vk", "42", "Тест", "consent|yes")
+
+    dates = channel_flow.handle(path, "vk", "42", "Тест", "book")[0]
+    assert f"date|{DATE}" in _buttons(dates)
+
+    times = channel_flow.handle(path, "vk", "42", "Тест", f"date|{DATE}")[0]
+    assert f"time|{DATE}|10:00" in _buttons(times)
+
+    confirm = channel_flow.handle(path, "vk", "42", "Тест", f"time|{DATE}|10:00")[0]
+    assert f"confirm|{DATE}|10:00" in _buttons(confirm)
+
+    result = channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|10:00")[0]
+    assert "Вы записаны" in result[0]
+
+    bookings = db.get_channel_bookings(path, "vk", "42")
+    assert len(bookings) == 1
+    assert bookings[0]["channel"] == "vk"
+    assert bookings[0]["channel_user_id"] == "42"
+
+    # The same slot cannot be taken by another channel.
+    db.set_channel_consent(path, "max", "77", config.CONSENT_VERSION)
+    channel_flow.handle(path, "max", "77", "Другой", f"consent|yes")
+    again = channel_flow.handle(path, "max", "77", "Другой", f"confirm|{DATE}|10:00")[0]
+    assert "заняли" in again[0]
+    assert db.get_channel_bookings(path, "max", "77") == []
+
+
+def test_consent_version_change_forces_reconsent(path):
+    db.set_channel_consent(path, "vk", "42", "consent-2020-01-01")
+    reply = channel_flow.handle(path, "vk", "42", "Тест", "book")[0]
+    assert "Согласие" in reply[0]
+
+
+def test_my_bookings_and_cancel(path):
+    channel_flow.handle(path, "vk", "42", "Тест", "consent|yes")
+    channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|11:00")
+    booking = db.get_channel_bookings(path, "vk", "42")[0]
+
+    listing = channel_flow.handle(path, "vk", "42", "Тест", "my")[0]
+    assert "11:00" in listing[0]
+    assert f"cancel|{booking['id']}" in _buttons(listing)
+
+    question = channel_flow.handle(path, "vk", "42", "Тест", f"cancel|{booking['id']}")[0]
+    assert f"cancel_yes|{booking['id']}" in _buttons(question)
+
+    done = channel_flow.handle(path, "vk", "42", "Тест", f"cancel_yes|{booking['id']}")[0]
+    assert "отменена" in done[0]
+    assert db.get_channel_bookings(path, "vk", "42", active_only=True) == []
+
+
+def test_client_cannot_cancel_another_users_booking(path):
+    channel_flow.handle(path, "vk", "42", "Тест", "consent|yes")
+    channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|11:00")
+    booking = db.get_channel_bookings(path, "vk", "42")[0]
+
+    reply = channel_flow.handle(path, "max", "99", "Чужой", f"cancel_yes|{booking['id']}")[0]
+    assert "не найдена" in reply[0]
+    assert db.get_channel_bookings(path, "vk", "42", active_only=True)
+
+
+def test_delete_me_erases_profile_and_cancels_booking(path):
+    channel_flow.handle(path, "max", "55", "Тест", "consent|yes")
+    channel_flow.handle(path, "max", "55", "Тест", f"confirm|{DATE}|11:00")
+    booking = db.get_channel_bookings(path, "max", "55")[0]
+    db.save_meeting(path, int(booking["id"]), "m1", "https://telemost.yandex.ru/j/m1")
+    db.add_admin_event(path, "new_booking", "Клиент Тест, запись", booking_id=int(booking["id"]))
+
+    confirm = channel_flow.handle(path, "max", "55", "Тест", "delete_me")[0]
+    assert "delete_yes" in _buttons(confirm)
+
+    done = channel_flow.handle(path, "max", "55", "Тест", "delete_yes")[0]
+    assert "данные удалены" in done[0]
+
+    assert db.get_channel_user(path, "max", "55") is None
+    full = db.get_booking_full(path, int(booking["id"]))
+    assert full["status"] == "cancelled"
+    assert full["client_name"] is None
+    assert full["meeting_url"] is None
+    assert full["pii_purged_at"]
+
+
+def test_unknown_action_returns_menu(path):
+    reply = channel_flow.handle(path, "vk", "42", "Тест", "teleport")[0]
+    assert "Не поняла" in reply[0]
+    assert "book" in _buttons(reply)

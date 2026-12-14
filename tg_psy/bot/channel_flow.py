@@ -1,0 +1,375 @@
+"""Channel-neutral booking conversation for the VK and MAX bots.
+
+Telegram keeps its own aiogram handlers; VK and MAX share this engine so the
+schedule rules, consent gate and reservation logic are identical everywhere.
+
+``handle()`` is pure with respect to the transport: it returns a list of
+``(text, buttons)`` messages and never talks to a platform API.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from bot import config, db
+from bot.channels import label as channel_label
+from bot.slots import format_date_label, get_free_slots, upcoming_dates
+
+Button = dict[str, Any]
+Reply = tuple[str, list[list[Button]] | None]
+
+MENU_BUTTONS: list[list[Button]] = [
+    [{"label": "📅 Записаться", "payload": "book"}],
+    [{"label": "📋 Мои записи", "payload": "my"}],
+    [{"label": "🔐 Данные и права", "payload": "privacy"}],
+]
+
+HELP_TEXT = (
+    "ℹ️ Помощь\n\n"
+    "• «Записаться» — выбрать дату и свободное время.\n"
+    "• «Мои записи» — посмотреть и отменить запись.\n"
+    "• «Данные и права» — как обрабатываются ваши данные.\n\n"
+    "Ссылку на видеовстречу в Яндекс Телемосте пришлём сюда за 15 минут "
+    "до консультации."
+)
+
+PRIVACY_TEXT = (
+    "🔐 <b>Данные и ваши права</b>\n\n"
+    "Мы храним ваш ID в этом мессенджере, имя профиля, выбранное время "
+    "консультации и версию согласия. Данные нужны, чтобы забронировать время, "
+    "связаться с вами и отправить ссылку на встречу.\n\n"
+    "Срок хранения — 30 дней после даты консультации, затем данные "
+    "обезличиваются. Ссылку на Телемост отправляем за 15 минут до начала.\n\n"
+    "Подробности: https://juliaturbasova.ru/docs/privacy.html и "
+    "https://juliaturbasova.ru/docs/consent.html\n\n"
+    "Удалить свои данные: «Удалить мои данные» ниже."
+)
+
+CONSENT_TEXT = (
+    "🔐 <b>Согласие на обработку персональных данных</b>\n\n"
+    "Для записи нужно ваше согласие.\n\n"
+    "<b>Что обрабатываем:</b> ID и имя профиля в этом мессенджере, выбранные "
+    "дату и время консультации, версию согласия, историю записей.\n\n"
+    "<b>Зачем:</b> чтобы забронировать время, подтвердить запись, провести "
+    "консультацию, отправить ссылку на видеовстречу и подтвердить факт "
+    "согласия по закону.\n\n"
+    "<b>Срок:</b> до 30 дней после даты консультации, затем данные "
+    "обезличиваются.\n\n"
+    f"Документы: https://juliaturbasova.ru/docs/privacy.html · "
+    f"https://juliaturbasova.ru/docs/consent.html\n\n"
+    "Нажимая «Согласен(на)», вы подтверждаете, что вам исполнилось 18 лет, "
+    "и даёте согласие на обработку данных на указанных условиях."
+)
+
+DECLINE_TEXT = (
+    "Без согласия на обработку персональных данных запись через бота "
+    "невозможна — это техническое ограничение.\n\n"
+    "Вы можете связаться напрямую:\n"
+    "• Telegram: https://t.me/psycho_julia\n"
+    "• E-mail: juliaturbasova@yandex.ru"
+)
+
+CONSENT_BUTTONS: list[list[Button]] = [
+    [{"label": "✅ Согласен(на)", "payload": "consent|yes", "color": "positive"}],
+    [{"label": "❌ Не согласен(на)", "payload": "consent|no", "color": "negative"}],
+]
+
+_BOOKING_ACTIONS = {"book", "my", "confirm", "date", "time"}
+
+
+def handle(
+    path: str,
+    channel: str,
+    user_id: str,
+    name: str | None,
+    action: str,
+) -> list[Reply]:
+    """Run one step of the conversation and return the replies to send."""
+    action = (action or "").strip()
+    lower = action.lower()
+    db.upsert_channel_user(path, channel, user_id, name)
+
+    if lower in {"start", "/start", "menu", "/menu", "help", "/help"}:
+        if lower in {"help", "/help"}:
+            return [(HELP_TEXT, MENU_BUTTONS)]
+        return [(_welcome(name), MENU_BUTTONS)]
+
+    if lower in {"privacy", "/privacy"}:
+        return [(PRIVACY_TEXT, [[{"label": "🗑 Удалить мои данные", "payload": "delete_me"}],
+                                [{"label": "🏠 В меню", "payload": "menu"}]])]
+
+    if lower in {"delete_me", "/delete_me"}:
+        return [(
+            "Удалить ваши данные из бота?\n\n"
+            "Активные записи будут отменены, профиль удалён. Это действие "
+            "нельзя отменить.",
+            [[{"label": "🗑 Да, удалить", "payload": "delete_yes", "color": "negative"}],
+             [{"label": "Отмена", "payload": "menu"}]],
+        )]
+
+    if lower == "delete_yes":
+        booking_ids = db.delete_channel_user_data(path, channel, user_id)
+        note = (
+            f"Отменено записей: {len(booking_ids)}. " if booking_ids else ""
+        )
+        return [(
+            "✅ Ваши данные удалены. " + note +
+            "Профиль в боте удалён. Если захотите записаться снова — начните с «Записаться».",
+            MENU_BUTTONS,
+        )]
+
+    if lower.startswith("consent|"):
+        verdict = lower.split("|", 1)[1]
+        if verdict == "yes":
+            db.set_channel_consent(path, channel, user_id, config.CONSENT_VERSION)
+            return [("✅ Спасибо, согласие сохранено.\n\nВыберите дату консультации:", _dates_buttons(path))]
+        return [(DECLINE_TEXT, MENU_BUTTONS)]
+
+    # ---- everything below needs a current consent -------------------------
+    if _action_kind(lower) in {"book", "my", "date", "time", "confirm"}:
+        if not db.has_channel_consent(path, channel, user_id, config.CONSENT_VERSION):
+            return [(CONSENT_TEXT, CONSENT_BUTTONS)]
+
+    if lower == "book":
+        return [("📅 Выберите дату консультации:", _dates_buttons(path))]
+
+    if lower.startswith("date|"):
+        date = lower.split("|", 1)[1]
+        return [_times_reply(path, date)]
+
+    if lower.startswith("time|"):
+        parts = lower.split("|")
+        if len(parts) != 3:
+            return [("Некорректные данные. Начните заново: /start", MENU_BUTTONS)]
+        return [_confirm_reply(path, parts[1], parts[2])]
+
+    if lower.startswith("confirm|"):
+        parts = lower.split("|")
+        if len(parts) != 3:
+            return [("Некорректные данные. Начните заново: /start", MENU_BUTTONS)]
+        return [_reserve(path, channel, user_id, name, parts[1], parts[2])]
+
+    if lower == "my":
+        return [_my_bookings(path, channel, user_id)]
+
+    if lower.startswith("cancel|"):
+        parts = lower.split("|")
+        if len(parts) != 2 or not parts[1].isdigit():
+            return [("Некорректные данные.", MENU_BUTTONS)]
+        return [_cancel_confirm(path, channel, user_id, int(parts[1]))]
+
+    if lower.startswith("cancel_yes|"):
+        parts = lower.split("|")
+        if len(parts) != 2 or not parts[1].isdigit():
+            return [("Некорректные данные.", MENU_BUTTONS)]
+        return [_cancel(path, channel, user_id, int(parts[1]))]
+
+    return [("Не поняла команду. Используйте кнопки ниже.", MENU_BUTTONS)]
+
+
+# ------------------------------------------------------------------ helpers
+def _action_kind(action: str) -> str:
+    return action.split("|", 1)[0]
+
+
+def _welcome(name: str | None) -> str:
+    who = f", {name}" if name else ""
+    return (
+        f"👋 Здравствуйте{who}! Это бот записи к психологу Юлии Турбасовой.\n\n"
+        "Здесь можно выбрать удобное время и записаться на онлайн-консультацию.\n"
+        "Ссылку на видеовстречу в Яндекс Телемосте пришлём сюда за 15 минут до начала."
+    )
+
+
+def _dates_buttons(path: str) -> list[list[Button]]:
+    rows: list[list[Button]] = []
+    shown = 0
+    for iso_date in upcoming_dates(config.DAYS_AHEAD):
+        if not get_free_slots(path, iso_date):
+            continue
+        rows.append([{"label": format_date_label(iso_date), "payload": f"date|{iso_date}"}])
+        shown += 1
+        if shown >= 8:
+            break
+    rows.append([{"label": "🏠 В меню", "payload": "menu"}])
+    if shown == 0:
+        return [[{"label": "🏠 В меню", "payload": "menu"}]]
+    return rows
+
+
+def _times_reply(path: str, date: str) -> Reply:
+    if not _valid_date(date):
+        return ("Некорректная дата. Начните заново: /start", MENU_BUTTONS)
+    times = get_free_slots(path, date)
+    if not times:
+        return (
+            "На эту дату свободного времени нет. Выберите другой день.",
+            _dates_buttons(path),
+        )
+    rows = [
+        [{"label": time, "payload": f"time|{date}|{time}"}]
+        for time in times
+    ]
+    rows.append([{"label": "⬅️ Назад к датам", "payload": "book"}])
+    return (f"🕘 Свободное время на {format_date_label(date)}:", rows)
+
+
+def _confirm_reply(path: str, date: str, time: str) -> Reply:
+    if not _valid_date(date) or not _valid_time(time):
+        return ("Некорректные данные. Начните заново: /start", MENU_BUTTONS)
+    if time not in get_free_slots(path, date):
+        return (
+            "😔 Это время только что заняли. Выберите другое.",
+            _dates_buttons(path),
+        )
+    return (
+        "Проверьте детали записи:\n\n"
+        f"📅 Дата: {format_date_label(date)}\n"
+        f"🕘 Время: {time}\n"
+        "💬 Формат: онлайн, видеозвонок в Яндекс Телемосте\n\n"
+        "Ссылка на встречу придёт сюда за 15 минут до начала. "
+        "Оплата — после консультации.",
+        [[{"label": "✅ Подтвердить запись", "payload": f"confirm|{date}|{time}", "color": "positive"}],
+         [{"label": "⬅️ Выбрать другое время", "payload": f"date|{date}"}]],
+    )
+
+
+def _reserve(
+    path: str,
+    channel: str,
+    user_id: str,
+    name: str | None,
+    date: str,
+    time: str,
+) -> Reply:
+    if not _valid_date(date) or not _valid_time(time):
+        return ("Некорректные данные. Начните заново: /start", MENU_BUTTONS)
+    if time not in get_free_slots(path, date):
+        return (
+            "😔 Это время только что заняли. Выберите другое.",
+            _dates_buttons(path),
+        )
+    booking_id = db.create_channel_booking(
+        path,
+        channel,
+        user_id,
+        date,
+        time,
+        name=name,
+        consent_version=config.CONSENT_VERSION,
+    )
+    if booking_id is None:
+        return (
+            "😔 Это время только что заняли. Выберите другое.",
+            _dates_buttons(path),
+        )
+
+    db.add_admin_event(
+        path,
+        "new_booking",
+        "🗓 <b>Новая запись</b>\n\n"
+        f"Канал: {channel_label(channel)}\n"
+        f"Клиент: {_safe(name) or user_id}\n"
+        f"ID в канале: {user_id}\n"
+        f"Дата: {format_date_label(date)} ({date})\n"
+        f"Время: {time}\n"
+        f"Запись №{booking_id}",
+        booking_id=booking_id,
+    )
+
+    return (
+        "✅ Вы записаны!\n\n"
+        f"📅 {format_date_label(date)}, {time}\n"
+        "Ссылку на видеовстречу пришлём сюда за 15 минут до начала.\n\n"
+        "Если планы изменятся, отмените запись в разделе «Мои записи».",
+        [[{"label": "📋 Мои записи", "payload": "my"}],
+         [{"label": "🏠 В меню", "payload": "menu"}]],
+    )
+
+
+def _my_bookings(path: str, channel: str, user_id: str) -> Reply:
+    bookings = [
+        booking
+        for booking in db.get_channel_bookings(path, channel, user_id, active_only=True)
+        if booking["date"] >= config.now_local().date().isoformat()
+    ]
+    if not bookings:
+        return ("📋 У вас пока нет активных записей.", MENU_BUTTONS)
+    lines = ["📋 Ваши записи:", ""]
+    rows: list[list[Button]] = []
+    for booking in bookings:
+        lines.append(f"• {format_date_label(booking['date'])}, {booking['time']}")
+        rows.append([
+            {
+                "label": f"❌ Отменить {format_date_label(booking['date'])} {booking['time']}",
+                "payload": f"cancel|{booking['id']}",
+                "color": "negative",
+            }
+        ])
+    rows.append([{"label": "🏠 В меню", "payload": "menu"}])
+    return ("\n".join(lines), rows)
+
+
+def _cancel_confirm(path: str, channel: str, user_id: str, booking_id: int) -> Reply:
+    booking = db.get_booking_full(path, booking_id)
+    if not booking or booking["channel"] != channel or str(booking["channel_user_id"]) != str(user_id):
+        return ("Запись не найдена.", MENU_BUTTONS)
+    if booking["status"] != "active":
+        return ("Эта запись уже отменена.", MENU_BUTTONS)
+    return (
+        "Отменить запись?\n\n"
+        f"📅 {format_date_label(booking['date'])}, {booking['time']}",
+        [[{"label": "✅ Да, отменить", "payload": f"cancel_yes|{booking_id}", "color": "negative"}],
+         [{"label": "⬅️ Оставить", "payload": "my"}]],
+    )
+
+
+def _cancel(path: str, channel: str, user_id: str, booking_id: int) -> Reply:
+    booking = db.get_booking_full(path, booking_id)
+    if not booking or booking["channel"] != channel or str(booking["channel_user_id"]) != str(user_id):
+        return ("Запись не найдена.", MENU_BUTTONS)
+    if booking["status"] != "active":
+        return ("Эта запись уже отменена.", MENU_BUTTONS)
+    if not db.cancel_booking(path, booking_id):
+        return ("Не удалось отменить запись. Попробуйте позже.", MENU_BUTTONS)
+
+    db.add_admin_event(
+        path,
+        "client_cancelled",
+        "❌ <b>Клиент отменил запись</b>\n\n"
+        f"Канал: {channel_label(channel)}\n"
+        f"Клиент: {_safe(booking.get('display_name')) or user_id}\n"
+        f"ID в канале: {user_id}\n"
+        f"Дата: {format_date_label(booking['date'])} ({booking['date']})\n"
+        f"Время: {booking['time']}\n"
+        f"Запись №{booking_id}",
+        booking_id=booking_id,
+    )
+    return ("✅ Запись отменена.", MENU_BUTTONS)
+
+
+def _safe(value: Any) -> str:
+    """Escape user-controlled text for Telegram HTML messages."""
+    import html
+
+    return html.escape(str(value)) if value else ""
+
+
+def _valid_date(value: str) -> bool:
+    from datetime import datetime as _dt
+
+    try:
+        _dt.strptime(value, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _valid_time(value: str) -> bool:
+    from datetime import datetime as _dt
+
+    try:
+        _dt.strptime(value, "%H:%M")
+    except (TypeError, ValueError):
+        return False
+    return True
