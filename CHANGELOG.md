@@ -55,6 +55,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   empty schedules + Telegram catch-all, stricter `health.php` strict mode,
   MAX deep-link format suffix, format-chip dismiss button, CI `node --check`
   plus extra PHP smoke asserts. Bot test suite: 166 tests.
+- SEO pass: canonical apex redirects (www/HTTP → HTTPS 301) and HSTS + deflate
+  in `.htaccess`, generated 1200×630 OG cover (`og-cover.jpg`) wired into the
+  main and legal pages, FAQPage + tariff offers in JSON-LD (Person
+  email/alumniOf/sameAs completed), responsive `srcset` image variants
+  (750/1200 backgrounds, 420/480 portraits), legal-page favicon/theme-color
+  parity, pretty-printed `sitemap.xml` with `lastmod`, and `?lang=en|ru`
+  deep-link support in `app.js` (single-URL site: no hreflang; EN is indexed
+  only via Google JS rendering).
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 

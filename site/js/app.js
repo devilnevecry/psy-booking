@@ -41,8 +41,13 @@
     document.dispatchEvent(new CustomEvent('langchange', { detail: lang }));
   }
   all('[data-lang]').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
+  var queryLang = null;
+  try {
+    var q = new URLSearchParams(window.location.search).get('lang');
+    if (q === 'en' || q === 'ru') queryLang = q;
+  } catch (e) {}
   var saved = store.get('lang');
-  setLang(saved === 'en' || (!saved && /^en/i.test(navigator.language || '')) ? 'en' : 'ru');
+  setLang(queryLang || (saved === 'en' || (!saved && /^en/i.test(navigator.language || '')) ? 'en' : 'ru'));
 
   // ---- mobile nav ------------------------------------------------------------
   var tg = $('.nav-toggle'), menu = $('#menu');

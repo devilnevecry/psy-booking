@@ -13,24 +13,24 @@
 <meta property="og:url" content="https://juliaturbasova.ru/">
 <meta property="og:title" content="Юлия Турбасова — психолог, онлайн-консультации для взрослых">
 <meta property="og:description" content="Индивидуальные онлайн-консультации для взрослых по всему миру. Юлия Турбасова — психолог. Запись онлайн.">
-<meta property="og:image" content="https://juliaturbasova.ru/images/julia-1.jpg">
-<meta property="og:image:width" content="680">
-<meta property="og:image:height" content="1362">
-<meta property="og:image:alt" content="Юлия Турбасова, психолог">
+<meta property="og:image" content="https://juliaturbasova.ru/images/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Юлия Турбасова, психолог — онлайн-консультации">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Юлия Турбасова — психолог">
 <meta name="twitter:description" content="Индивидуальные онлайн-консультации для взрослых по всему миру. Запись онлайн.">
-<meta name="twitter:image" content="https://juliaturbasova.ru/images/julia-1.jpg">
+<meta name="twitter:image" content="https://juliaturbasova.ru/images/og-cover.jpg">
 <meta name="theme-color" content="#153D25">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="images/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
-<link rel="preload" as="image" href="images/meadow-hero.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=20261215d">
+<link rel="preload" as="image" href="images/meadow-hero-1200.webp" imagesrcset="images/meadow-hero-750.webp 750w, images/meadow-hero-1200.webp 1200w, images/meadow-hero.webp 1920w" imagesizes="100vw" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="css/style.css?v=20261215e">
 <script defer src="js/i18n.js?v=20261215b"></script>
-<script defer src="js/app.js?v=20261215a"></script>
+<script defer src="js/app.js?v=20261215e"></script>
 <script defer src="js/booking.js?v=20261215b"></script>
 <script defer src="js/quiz.js?v=20261215a"></script>
 <script type="application/ld+json">
@@ -48,7 +48,9 @@
       "image": "https://juliaturbasova.ru/images/julia-1.jpg",
       "taxID": "110307177705",
       "knowsLanguage": ["ru", "en"],
-      "sameAs": ["https://t.me/psycho_julia", "https://vk.ru/club240296520"]
+      "email": "juliaturbasova@yandex.ru",
+      "alumniOf": {"@type": "Organization", "name": "Саратовский государственный университет имени Н. Г. Чернышевского"},
+      "sameAs": ["https://t.me/psycho_julia", "https://vk.ru/club240296520", "https://t.me/berezhny_dialog", "https://www.avito.ru/user/74664c97c73a208ea9275a5a7291e1ad/profile?src=sharing"]
     },
     {
       "@type": "WebSite",
@@ -78,7 +80,48 @@
         "@type": "ServiceChannel",
         "serviceUrl": "https://juliaturbasova.ru/#booking",
         "availableLanguage": ["ru", "en"]
-      }
+      },
+      "offers": [
+        {"@type": "Offer", "name": "Диагностическая консультация", "description": "Диагностическая консультация, 60 минут", "price": 1000, "priceCurrency": "RUB", "availability": "https://schema.org/InStock"},
+        {"@type": "Offer", "name": "Регулярные сессии", "description": "Регулярная сессия, 60 минут", "price": 1500, "priceCurrency": "RUB", "availability": "https://schema.org/InStock"},
+        {"@type": "Offer", "name": "Расширенная сессия", "description": "Расширенная сессия, 80 минут", "price": 2000, "priceCurrency": "RUB", "availability": "https://schema.org/InStock"}
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://juliaturbasova.ru/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Как проходят консультации?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Консультации проходят только онлайн — видеозвонок в удобном для вас мессенджере. Из любой страны и города, из любой точки мира."}
+        },
+        {
+          "@type": "Question",
+          "name": "Сколько длится сессия и сколько она стоит?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Диагностическая консультация — 60 минут, 1000 ₽; регулярная сессия — 60 минут, 1500 ₽; расширенная — 80 минут, 2000 ₽."}
+        },
+        {
+          "@type": "Question",
+          "name": "Когда нужно платить?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Оплата после сессии."}
+        },
+        {
+          "@type": "Question",
+          "name": "Можно ли отменить или перенести консультацию?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Да. Отмена или перенос бесплатны, если вы сообщите не позднее чем за 24 часа до начала. Более поздние изменения согласуем индивидуально."}
+        },
+        {
+          "@type": "Question",
+          "name": "Как быстро вы ответите?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Отвечаю в течение дня"}
+        },
+        {
+          "@type": "Question",
+          "name": "Это экстренная помощь?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Нет. Онлайн-консультации не заменяют экстренную помощь. Если вам или кому-то рядом угрожает опасность, позвоните по единому номеру экстренных служб 112 (в России) или обратитесь в местную экстренную службу."}
+        }
+      ]
     }
   ]
 }
@@ -88,7 +131,7 @@
 <a class="skip" href="#booking" data-i18n="skip">К записи</a>
 
 <header class="nav-wrap">
-  <nav class="glass glass-dark nav" aria-label="Main">
+  <nav class="glass glass-dark nav" aria-label="Основная навигация">
     <a class="brand" href="#top">
       <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
         <g fill="#FFFDF6">
@@ -121,7 +164,7 @@
 
 <main id="top">
 <section class="hero">
-  <picture class="bg" data-parallax="0.06"><source srcset="images/meadow-hero.webp" type="image/webp"><img src="images/meadow-hero.jpg" alt="" width="1920" height="1200" fetchpriority="high"></picture>
+  <picture class="bg" data-parallax="0.06"><source srcset="images/meadow-hero-750.webp 750w, images/meadow-hero-1200.webp 1200w, images/meadow-hero.webp 1920w" sizes="100vw" type="image/webp"><img src="images/meadow-hero.jpg" srcset="images/meadow-hero-750.jpg 750w, images/meadow-hero-1200.jpg 1200w, images/meadow-hero.jpg 1920w" sizes="100vw" alt="" width="1920" height="1200" fetchpriority="high"></picture>
   <div class="hero-inner">
     <div class="hero-copy">
       <h1 class="display" data-i18n="hero_title">Юлия Турбасова — психолог.</h1>
@@ -133,7 +176,7 @@
       <a id="nextSlot" class="next-slot" href="#booking" hidden></a>
     </div>
     <figure class="portrait blob-a">
-      <picture><source srcset="images/julia-1.webp" type="image/webp"><img src="images/julia-1.jpg" width="680" height="1362" alt="Юлия Турбасова" data-i18n-alt="hero_img_alt"></picture>
+      <picture><source srcset="images/julia-1-420.webp 420w, images/julia-1.webp 680w" sizes="(max-width:760px) 420px, 680px" type="image/webp"><img src="images/julia-1.jpg" srcset="images/julia-1-420.jpg 420w, images/julia-1.jpg 680w" sizes="(max-width:760px) 420px, 680px" width="680" height="1362" alt="Юлия Турбасова" data-i18n-alt="hero_img_alt"></picture>
     </figure>
   </div>
 </section>
@@ -172,7 +215,7 @@
 </section>
 
 <section class="statement">
-  <picture class="bg" data-parallax="0.09"><source srcset="images/meadow-statement.webp" type="image/webp"><img src="images/meadow-statement.jpg" alt="" width="1920" height="1100" loading="lazy" decoding="async"></picture>
+  <picture class="bg" data-parallax="0.09"><source srcset="images/meadow-statement-750.webp 750w, images/meadow-statement-1200.webp 1200w, images/meadow-statement.webp 1920w" sizes="100vw" type="image/webp"><img src="images/meadow-statement.jpg" srcset="images/meadow-statement-750.jpg 750w, images/meadow-statement-1200.jpg 1200w, images/meadow-statement.jpg 1920w" sizes="100vw" alt="" width="1920" height="1100" loading="lazy" decoding="async"></picture>
   <div class="blob-panel blob-b" data-reveal>
     <p data-i18n="statement">Помогаю находить опоры внутри себя и постепенно выстраивать жизнь, в которой вам будет легче дышать.</p>
   </div>
@@ -181,7 +224,7 @@
 <section id="about" class="sec about">
   <div class="wrap two">
     <figure class="portrait blob-c" data-reveal>
-      <picture><source srcset="images/julia-2.webp" type="image/webp"><img src="images/julia-2.jpg" width="780" height="1165" alt="Юлия Турбасова" loading="lazy" decoding="async" data-i18n-alt="hero_img_alt"></picture>
+      <picture><source srcset="images/julia-2-480.webp 480w, images/julia-2.webp 780w" sizes="(max-width:760px) 480px, 780px" type="image/webp"><img src="images/julia-2.jpg" srcset="images/julia-2-480.jpg 480w, images/julia-2.jpg 780w" sizes="(max-width:760px) 480px, 780px" width="780" height="1165" alt="Юлия Турбасова" loading="lazy" decoding="async" data-i18n-alt="hero_img_alt"></picture>
     </figure>
     <div data-reveal>
       <h2 class="h2" data-i18n="about_title">Обо мне</h2>
@@ -229,6 +272,7 @@
     <div id="quizBox" class="quiz card" data-reveal>
       <div class="quiz-progress" aria-hidden="true"><span id="quizBar"></span></div>
       <div id="quizStep" aria-live="polite"></div>
+      <noscript><p>Квиз требует включённого JavaScript. Записаться можно ниже — в календаре на этой странице или через бота в Telegram, VK или MAX.</p></noscript>
     </div>
   </div>
 </section>
@@ -246,7 +290,7 @@
 </section>
 
 <section id="booking" class="booking">
-  <picture class="bg" data-parallax="0.05"><source srcset="images/meadow-final.webp" type="image/webp"><img src="images/meadow-final.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
+  <picture class="bg" data-parallax="0.05"><source srcset="images/meadow-final-750.webp 750w, images/meadow-final-1200.webp 1200w, images/meadow-final.webp 1600w" sizes="100vw" type="image/webp"><img src="images/meadow-final.jpg" srcset="images/meadow-final-750.jpg 750w, images/meadow-final-1200.jpg 1200w, images/meadow-final.jpg 1600w" sizes="100vw" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
   <div class="wrap">
     <h2 class="h2 on-dark" data-reveal data-i18n="booking_title">Онлайн-запись</h2>
     <p class="sub on-dark" data-reveal data-i18n="booking_subtitle">Выберите свободные дату и время, затем подтвердите запись в удобном боте: Telegram, VK или MAX.</p>
@@ -290,7 +334,7 @@
       <a class="btn btn-glass-light" id="contactBotVk" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot_vk" hidden>Записаться через VK-бота</a>
       <a class="btn btn-glass-light" id="contactBotMax" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot_max" hidden>Записаться через MAX-бота</a>
       <a class="btn btn-glass-light" href="mailto:juliaturbasova@yandex.ru" data-i18n="contact_email">Написать на e-mail</a>
-      <a class="btn btn-glass-light" href="http://vk.com/write1105786199" target="_blank" rel="noopener noreferrer" data-i18n="contact_vk">Написать в ВКонтакте</a>
+      <a class="btn btn-glass-light" href="https://vk.com/write1105786199" target="_blank" rel="noopener noreferrer" data-i18n="contact_vk">Написать в ВКонтакте</a>
       <a class="btn btn-glass-light" href="https://www.avito.ru/user/74664c97c73a208ea9275a5a7291e1ad/profile?src=sharing" target="_blank" rel="noopener noreferrer" data-i18n="contact_avito">Написать на Авито</a>
     </div>
     <h3 class="h3" data-reveal data-i18n="channels_title">Каналы</h3>

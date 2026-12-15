@@ -45,6 +45,14 @@ def post(path: str, payload: dict | None = None) -> tuple[int, dict]:
             return exc.code, {}
 
 
+def get_text(path: str) -> tuple[int, str]:
+    try:
+        with urllib.request.urlopen(BASE + path, timeout=10) as resp:
+            return resp.status, resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", errors="replace")
+
+
 def main() -> int:
     failures = []
 
@@ -95,6 +103,12 @@ def main() -> int:
 
     status, _hook = post("/api/max_webhook.php", {"update_type": "ping"})
     check("max_webhook POST without secret returns 403", status == 403, f"(got {status})")
+
+    status, home = get_text("/")
+    check("home 200", status == 200, f"(got {status})")
+    check("home canonical present", 'rel="canonical"' in home)
+    check("home og-cover image", "og-cover.jpg" in home)
+    check("home FAQPage schema", "FAQPage" in home)
 
     if failures:
         print(f"{len(failures)} smoke check(s) failed")
