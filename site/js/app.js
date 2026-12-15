@@ -234,12 +234,20 @@
       spyLinks[k].classList.toggle('active', k === id);
     });
   }
-  if (Object.keys(spyLinks).length && 'IntersectionObserver' in window) {
-    var spy = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) setActiveSection(entry.target.id);
-      });
-    }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
-    Object.keys(spyLinks).forEach(function (id) { spy.observe(document.getElementById(id)); });
+  var spySections = Object.keys(spyLinks).map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  function updateSpy() {
+    var line = window.scrollY + window.innerHeight * 0.4;
+    var current = null;
+    spySections.forEach(function (s) { if (s.offsetTop <= line) current = s.id; });
+    setActiveSection(current);
+  }
+  if (spySections.length) {
+    var spyTicking = false;
+    window.addEventListener('scroll', function () {
+      if (spyTicking) return;
+      spyTicking = true;
+      window.requestAnimationFrame(function () { spyTicking = false; updateSpy(); });
+    }, { passive: true });
+    updateSpy();
   }
 })();

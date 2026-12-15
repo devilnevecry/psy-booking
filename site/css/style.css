@@ -296,6 +296,8 @@ details[open] p{animation:faq-in .35s var(--ease)}
 #contacts .chips{justify-content:center}
 #steps .h2{text-align:center}
 #steps .steps li{flex-direction:column;align-items:center;text-align:center}
+.h2,.sub{text-align:center}
+.sub{margin-inline:auto}
 @media (max-width:760px){.legal{align-items:center}}
 .menu a:not(.btn).active{border-radius:99px;background:rgba(255,253,246,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 @media (min-width:761px){.menu a:not(.btn){padding:.35rem .85rem;border-radius:99px}}
