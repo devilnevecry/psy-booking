@@ -252,14 +252,8 @@
       else { node.removeAttribute('href'); }
     });
 
-    var missing = ['telegram', 'vk', 'max'].filter(function (c) { return !urls[c]; });
-    if (missing.length) {
-      el.note.hidden = false;
-      el.note.textContent = (S.linksFailed ? T('linksFailed') : T('channelSoon')) + ' ' + T('botNotHeld');
-    } else {
-      el.note.hidden = false;
-      el.note.textContent = T('botNotHeld');
-    }
+    el.note.hidden = false;
+    el.note.textContent = (S.linksFailed ? T('linksFailed') + ' ' : '') + T('botNotHeld');
   }
 
   // ---------------------------------------------------------------- interaction

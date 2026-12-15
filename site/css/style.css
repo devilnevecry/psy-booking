@@ -68,7 +68,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.08}
 .cta-row{display:flex;flex-wrap:wrap;gap:.8rem}
 .portrait{margin:0}
 .portrait img{width:100%;mix-blend-mode:multiply}              /* white studio backdrop dissolves into the ivory shape */
-.blob-a{background:var(--ivory);border-radius:58% 42% 0 0/46% 52% 0 0;padding:2rem 1.5rem 0;align-self:end;max-width:470px;justify-self:center}
+.blob-a{background:var(--ivory);border-radius:58% 42% 0 0/46% 52% 0 0;padding:2rem 1.5rem 0;align-self:end;max-width:470px;justify-self:center;overflow:hidden}
 .blob-a img{max-height:80svh;width:auto;margin-inline:auto;object-fit:contain}
 .blob-c{background:var(--cream);border-radius:46% 54% 50% 50%/40% 44% 56% 60%;padding:2rem 1.5rem 0;overflow:hidden;max-width:460px}
 .blob-c img{max-height:680px;width:auto;margin-inline:auto;object-fit:contain}
@@ -136,7 +136,7 @@ details p{margin:0 0 1.2rem}
 .error{margin:0;padding:.7rem 1rem;border-radius:14px;background:#f6d9cf;color:#5a1d10;font-weight:700}
 .success{padding:1.2rem 1.4rem;border-radius:20px;background:rgba(242,233,211,.96);color:var(--ink);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:.7rem}
-.footer{background:var(--forest);color:var(--white);padding:3rem 0 calc(3rem + env(safe-area-inset-bottom))}
+.footer{background:var(--forest);color:var(--white);padding:3rem 0 calc(3rem + env(safe-area-inset-bottom));text-align:center}
 .legal{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin-top:1.2rem}.legal a,.legal button{color:#d9ecb4;font:600 .95rem var(--font);background:none;border:0;padding:.4rem 0;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 .cookie{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;max-width:720px;margin-inline:auto;border-radius:26px;padding:1rem 1.3rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
 .cookie[hidden]{display:none}.cookie p{margin:0;flex:1 1 320px;font-size:.92rem}
@@ -292,6 +292,9 @@ details[open] p{animation:faq-in .35s var(--ease)}
 .portrait.blob-c{transition:transform .3s var(--ease)}
 .portrait.blob-a img{animation:floaty 7s var(--ease) infinite alternate}
 @keyframes floaty{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+.sec-contacts{text-align:center}
+.sec-contacts .chips{justify-content:center}
+#steps .steps li{flex-direction:column;align-items:center;text-align:center}
 .next-slot{display:inline-flex;margin-top:1.1rem;background:rgba(255,253,246,.92);color:var(--forest);font-weight:700;padding:.55rem 1.05rem;border-radius:99px;box-shadow:0 8px 22px rgba(10,30,18,.25)}
 .format-chip{display:inline-flex;margin:0 0 1rem;background:rgba(148,188,82,.22);border:1px solid rgba(255,255,255,.4);color:var(--white);font-weight:700;padding:.5rem 1rem;border-radius:99px;cursor:pointer;font:inherit}
 .slot-tz{opacity:.75;font-size:.85em;margin-left:.3rem;font-weight:600}
