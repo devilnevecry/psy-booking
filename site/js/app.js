@@ -222,4 +222,24 @@
       });
     }
   }
+
+  // Scrollspy: highlight the nav link of the section currently in view.
+  var spyLinks = {};
+  all('.menu a[href^="#"]:not(.btn)').forEach(function (a) {
+    var id = a.getAttribute('href').slice(1);
+    if (id && document.getElementById(id)) spyLinks[id] = a;
+  });
+  function setActiveSection(id) {
+    Object.keys(spyLinks).forEach(function (k) {
+      spyLinks[k].classList.toggle('active', k === id);
+    });
+  }
+  if (Object.keys(spyLinks).length && 'IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) setActiveSection(entry.target.id);
+      });
+    }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
+    Object.keys(spyLinks).forEach(function (id) { spy.observe(document.getElementById(id)); });
+  }
 })();

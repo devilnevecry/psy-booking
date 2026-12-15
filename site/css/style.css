@@ -297,6 +297,8 @@ details[open] p{animation:faq-in .35s var(--ease)}
 #steps .h2{text-align:center}
 #steps .steps li{flex-direction:column;align-items:center;text-align:center}
 @media (max-width:760px){.legal{align-items:center}}
+.menu a:not(.btn).active{border-radius:99px;background:rgba(255,253,246,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+@media (min-width:761px){.menu a:not(.btn){padding:.35rem .85rem;border-radius:99px}}
 .next-slot{display:inline-flex;margin-top:1.1rem;background:rgba(255,253,246,.92);color:var(--forest);font-weight:700;padding:.55rem 1.05rem;border-radius:99px;box-shadow:0 8px 22px rgba(10,30,18,.25)}
 .format-chip{display:inline-flex;margin:0 0 1rem;background:rgba(148,188,82,.22);border:1px solid rgba(255,255,255,.4);color:var(--white);font-weight:700;padding:.5rem 1rem;border-radius:99px;cursor:pointer;font:inherit}
 .slot-tz{opacity:.75;font-size:.85em;margin-left:.3rem;font-weight:600}
