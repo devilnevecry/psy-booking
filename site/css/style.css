@@ -264,6 +264,16 @@ details p{margin:0 0 1.2rem}
 .btn-primary{position:relative;overflow:hidden}
 .btn-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.45) 50%,transparent 60%);transform:translateX(-120%);transition:transform .7s var(--ease);pointer-events:none}
 .btn-primary:hover::after{transform:translateX(120%)}
+.menu a:not(.btn){display:inline-block;transition:transform .3s var(--ease),opacity .3s}
+.menu a:not(.btn):hover{transform:scale(1.12)}
+.brand{transition:transform .3s var(--ease)}
+.brand:hover{transform:scale(1.05)}
+.lang button{transition:transform .3s var(--ease),background .3s}
+.lang button:hover{transform:scale(1.12)}
+.nav-toggle{transition:transform .3s var(--ease),background .3s}
+.nav-toggle:hover{transform:scale(1.08)}
+.nav .btn:hover{transform:translateY(-1px) scale(1.06)}
+@media (max-width:760px){.menu a:not(.btn):hover{transform:none}.brand:hover{transform:none}.lang button:hover{transform:none}}
 .portrait.blob-c img{transition:transform .9s var(--ease)}
 .portrait.blob-c:hover img{transform:scale(1.03)}
 .day.has{transition:transform .25s var(--ease),background .25s,opacity .25s}
