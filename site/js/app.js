@@ -93,6 +93,7 @@
     });
     function show(el) {
       el.classList.add('inview');
+      if (el.classList.contains('blob-panel')) el.classList.add('words-in');
       var delay = parseInt(el.dataset.revealDelay || '0', 10);
       window.setTimeout(function () {
         el.classList.remove('reveal', 'inview');
@@ -133,5 +134,87 @@
     }
     window.addEventListener('scroll', requestScrollFrame, { passive: true });
     onScrollFrame();
+
+    // Statement: reveal word by word; re-split after a language switch.
+    var statementEl = $('.blob-panel p');
+    function splitWords() {
+      if (!statementEl) return;
+      var words = statementEl.textContent.trim().split(/\s+/).filter(Boolean);
+      statementEl.innerHTML = words.map(function (w, i) {
+        return '<span class="w" style="transition-delay:' + Math.min(i * 45, 630) + 'ms">' + w + '</span>';
+      }).join(' ');
+      var panel = statementEl.closest('.blob-panel');
+      if (panel && panel.classList.contains('inview')) panel.classList.add('words-in');
+    }
+    splitWords();
+    document.addEventListener('langchange', splitWords);
+
+    // FAQ: animate open/close height instead of the native jump.
+    all('details').forEach(function (d) {
+      var sum = d.querySelector('summary');
+      if (!sum) return;
+      sum.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (d.open) {
+          d.style.height = d.offsetHeight + 'px';
+          d.style.overflow = 'hidden';
+          window.requestAnimationFrame(function () {
+            d.style.transition = 'height .35s var(--ease)';
+            d.style.height = sum.offsetHeight + 'px';
+            window.setTimeout(function () {
+              d.open = false;
+              d.style.height = ''; d.style.overflow = ''; d.style.transition = '';
+            }, 380);
+          });
+        } else {
+          d.open = true;
+          var target = d.offsetHeight;
+          d.style.height = sum.offsetHeight + 'px';
+          d.style.overflow = 'hidden';
+          window.requestAnimationFrame(function () {
+            d.style.transition = 'height .45s var(--ease)';
+            d.style.height = target + 'px';
+            window.setTimeout(function () {
+              d.style.height = ''; d.style.overflow = ''; d.style.transition = '';
+            }, 480);
+          });
+        }
+      });
+    });
+
+    // Portrait tilt (fine pointers only) + strip phrase rotation.
+    var tiltEl = $('.blob-c');
+    if (tiltEl && window.matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      tiltEl.addEventListener('mousemove', function (e) {
+        var r = tiltEl.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width - 0.5;
+        var y = (e.clientY - r.top) / r.height - 0.5;
+        tiltEl.style.transform = 'perspective(900px) rotateY(' + (x * 6).toFixed(2) + 'deg) rotateX(' + (-y * 6).toFixed(2) + 'deg)';
+      });
+      tiltEl.addEventListener('mouseleave', function () { tiltEl.style.transform = ''; });
+    }
+
+    var stripEl = $('.strip');
+    if (stripEl) {
+      var PHRASES = {
+        ru: ['Без оценок.', 'Без спешки.', 'В вашем темпе.'],
+        en: ['No judgement.', 'No rush.', 'At your pace.']
+      };
+      var stripIdx = 0;
+      function currentPhrases() { return PHRASES[document.documentElement.lang === 'en' ? 'en' : 'ru']; }
+      stripEl.textContent = currentPhrases()[0];
+      window.setInterval(function () {
+        stripEl.classList.add('hide');
+        window.setTimeout(function () {
+          stripIdx = (stripIdx + 1) % currentPhrases().length;
+          stripEl.textContent = currentPhrases()[stripIdx];
+          stripEl.classList.remove('hide');
+        }, 460);
+      }, 3400);
+      document.addEventListener('langchange', function () {
+        stripIdx = 0;
+        stripEl.textContent = currentPhrases()[0];
+      });
+    }
   }
 })();

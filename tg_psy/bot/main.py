@@ -55,6 +55,7 @@ async def background_loop(bot: Bot) -> None:
     telegram_wait = TELEGRAM_CHECK_SECONDS
     while True:
         try:
+            await channels.deliver_queued(path, "telegram", telegram_bot=bot)
             for row in await asyncio.to_thread(web.outbox_due, path):
                 try:
                     message_id = await channels.send(

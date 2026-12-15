@@ -5,6 +5,7 @@ opens/closes its own connection.
 """
 
 import sqlite3
+import time
 from datetime import date as date_cls
 from datetime import datetime
 from typing import Any
@@ -102,6 +103,8 @@ _WEB_COLUMNS = {
     "link_error": "TEXT",
     "link_attempts": "INTEGER NOT NULL DEFAULT 0",
     "link_next_attempt_at": "INTEGER NOT NULL DEFAULT 0",
+    "format": "TEXT",
+    "reminder24_sent_at": "TEXT",
 }
 
 _USER_COLUMNS = {
@@ -186,6 +189,35 @@ CREATE INDEX IF NOT EXISTS idx_admin_events_pending
     ON admin_events (sent_at, next_attempt_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_channel
     ON bookings (channel, channel_user_id);
+
+-- Clients waiting for a specific taken slot to free up.
+CREATE TABLE IF NOT EXISTS waitlist (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    name TEXT,
+    date TEXT NOT NULL,
+    time TEXT NOT NULL,
+    created_at TEXT,
+    notified_at TEXT,
+    UNIQUE (channel, user_id, date, time)
+);
+
+-- Outbound client messages queued for transports (24h reminders,
+-- waitlist notifications). Drained by each channel's own loop.
+CREATE TABLE IF NOT EXISTS outbound_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT,
+    sent_at TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_outbound_due
+    ON outbound_messages (channel, sent_at, next_attempt_at);
 
 
 -- Revision counter: bumped by ANY writer (bot, website, manual sqlite3) whenever
@@ -366,7 +398,9 @@ def get_availability(path: str, date: str) -> list[tuple[str, str]]:
         connection.close()
 
 
-def create_booking(path: str, tg_id: int, date: str, time: str) -> int | None:
+def create_booking(
+    path: str, tg_id: int, date: str, time: str, *, format: str | None = None
+) -> int | None:
     """Create an active booking.
 
     Returns the booking id, or ``None`` when the slot is already taken.
@@ -377,10 +411,10 @@ def create_booking(path: str, tg_id: int, date: str, time: str) -> int | None:
             cursor = connection.execute(
                 """
                 INSERT INTO bookings
-                    (tg_id, date, time, status, created_at, source, channel, channel_user_id)
-                VALUES (?, ?, ?, 'active', ?, 'telegram', 'telegram', ?)
+                    (tg_id, date, time, status, created_at, source, channel, channel_user_id, format)
+                VALUES (?, ?, ?, 'active', ?, 'telegram', 'telegram', ?, ?)
                 """,
-                (tg_id, date, time, _now(), str(tg_id)),
+                (tg_id, date, time, _now(), str(tg_id), format),
             )
         return int(cursor.lastrowid)
     except sqlite3.IntegrityError:
@@ -812,6 +846,7 @@ def create_channel_booking(
     lang: str = "ru",
     idem_key: str | None = None,
     consent_version: str | None = None,
+    format: str | None = None,
 ) -> int | None:
     """Reserve an active slot for any channel. ``None`` when the slot is taken.
 
@@ -827,8 +862,8 @@ def create_channel_booking(
                 INSERT INTO bookings
                     (tg_id, date, time, status, created_at, source, client_name,
                      lang, ref, idem_key, consent_version, consent_at,
-                     channel, channel_user_id)
-                VALUES (?, ?, ?, 'active', ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
+                     channel, channel_user_id, format)
+                VALUES (?, ?, ?, 'active', ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     int(user_id) if channel == "telegram" and str(user_id).isdigit() else None,
@@ -843,6 +878,7 @@ def create_channel_booking(
                     stamp if consent_version else None,
                     channel,
                     str(user_id),
+                    format,
                 ),
             )
         return int(cursor.lastrowid)
@@ -858,7 +894,7 @@ def get_channel_bookings(
     connection = _connect(path)
     try:
         query = (
-            "SELECT id, date, time, status, channel, channel_user_id, ref "
+            "SELECT id, date, time, status, channel, channel_user_id, ref, format "
             "FROM bookings WHERE channel = ? AND channel_user_id = ? "
         )
         if active_only:
@@ -1296,5 +1332,229 @@ def spool_failed_count(path: str) -> int:
             "SELECT COUNT(*) AS n FROM meta WHERE key LIKE 'spool_fail:%'"
         ).fetchone()
         return int(row["n"])
+    finally:
+        connection.close()
+
+
+# ------------------------------------------------------------- reschedule
+def reschedule_booking(
+    path: str,
+    booking_id: int,
+    channel: str,
+    user_id: str,
+    new_date: str,
+    new_time: str,
+    *,
+    format: str | None = None,
+) -> int | None:
+    """Atomically cancel ``booking_id`` and create its replacement.
+
+    Returns the new booking id, or ``None`` when the old booking is not an
+    active booking of this client or the new slot was taken (the cancel is
+    rolled back in that case).
+    """
+    connection = _connect(path)
+    try:
+        with connection:
+            row = connection.execute(
+                "SELECT * FROM bookings WHERE id = ?", (booking_id,)
+            ).fetchone()
+            if (
+                row is None
+                or row["status"] != "active"
+                or row["channel"] != channel
+                or str(row["channel_user_id"]) != str(user_id)
+            ):
+                return None
+            cancelled = connection.execute(
+                "UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'active'",
+                (booking_id,),
+            )
+            if cancelled.rowcount == 0:
+                return None
+            cursor = connection.execute(
+                """
+                INSERT INTO bookings
+                    (tg_id, date, time, status, created_at, source, client_name,
+                     client_surname, phone, social, lang, ref, idem_key,
+                     consent_version, consent_at, channel, channel_user_id, format)
+                VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, NULL, NULL,
+                        ?, ?, ?, ?, ?)
+                """,
+                (
+                    row["tg_id"],
+                    new_date,
+                    new_time,
+                    _now(),
+                    row["source"],
+                    row["client_name"],
+                    row["client_surname"],
+                    row["phone"],
+                    row["social"],
+                    row["lang"],
+                    row["consent_version"],
+                    row["consent_at"],
+                    channel,
+                    str(user_id),
+                    format if format is not None else row["format"],
+                ),
+            )
+            return int(cursor.lastrowid)
+    except sqlite3.IntegrityError:
+        return None
+    finally:
+        connection.close()
+
+
+# --------------------------------------------------------------- waitlist
+def add_waitlist(
+    path: str, channel: str, user_id: str, name: str | None, date: str, time: str
+) -> bool:
+    """Subscribe a client to a taken slot. True when newly inserted."""
+    connection = _connect(path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO waitlist (channel, user_id, name, date, time, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (channel, str(user_id), name, date, time, _now()),
+            )
+            return cursor.rowcount > 0
+    finally:
+        connection.close()
+
+
+def waitlist_due(path: str, now_iso: str) -> list[dict[str, Any]]:
+    """Waiters whose slot is in the future and currently free."""
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            """
+            SELECT w.* FROM waitlist AS w
+            WHERE w.notified_at IS NULL
+              AND (w.date || ' ' || w.time) > ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM bookings AS b
+                  WHERE b.date = w.date AND b.time = w.time AND b.status = 'active'
+              )
+            ORDER BY w.date, w.time, w.id LIMIT 20
+            """,
+            (now_iso,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def mark_waitlist_notified(path: str, waitlist_id: int) -> None:
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE waitlist SET notified_at = ? WHERE id = ? AND notified_at IS NULL",
+                (_now(), waitlist_id),
+            )
+    finally:
+        connection.close()
+
+
+# ------------------------------------------------------- outbound messages
+def queue_channel_message(path: str, channel: str, user_id: str, text: str) -> int:
+    connection = _connect(path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                "INSERT INTO outbound_messages (channel, user_id, text, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (channel, str(user_id), text, _now()),
+            )
+            return int(cursor.lastrowid)
+    finally:
+        connection.close()
+
+
+def due_channel_messages(path: str, channel: str, limit: int = 10) -> list[dict[str, Any]]:
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            "SELECT * FROM outbound_messages WHERE channel = ? AND sent_at IS NULL "
+            "AND next_attempt_at <= ? ORDER BY id LIMIT ?",
+            (channel, int(time.time()), limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def channel_message_sent(path: str, message_id: int) -> None:
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute(
+                "UPDATE outbound_messages SET sent_at = ?, last_error = NULL WHERE id = ?",
+                (_now(), message_id),
+            )
+    finally:
+        connection.close()
+
+
+def channel_message_failed(
+    path: str, message_id: int, attempts: int, error: str, *, drop: bool = False
+) -> None:
+    from bot.redact import redact_text
+
+    connection = _connect(path)
+    try:
+        with connection:
+            if drop:
+                connection.execute(
+                    "UPDATE outbound_messages SET sent_at = ?, last_error = ? WHERE id = ?",
+                    (_now(), redact_text(error)[:160], message_id),
+                )
+            else:
+                delay = min(30 * (2 ** min(attempts, 6)), 1800)
+                connection.execute(
+                    "UPDATE outbound_messages SET attempts = attempts + 1, "
+                    "next_attempt_at = ?, last_error = ? WHERE id = ?",
+                    (int(time.time()) + delay, redact_text(error)[:160], message_id),
+                )
+    finally:
+        connection.close()
+
+
+# ------------------------------------------------------------ 24h reminder
+def due_reminders(path: str, from_iso: str, to_iso: str) -> list[dict[str, Any]]:
+    """Active bookings starting in the [from, to] window without a 24h reminder."""
+
+    def _norm(value: str) -> str:
+        return datetime.fromisoformat(value).strftime("%Y-%m-%d %H:%M:%S")
+
+    from_iso, to_iso = _norm(from_iso), _norm(to_iso)
+    connection = _connect(path)
+    try:
+        rows = connection.execute(
+            """
+            SELECT * FROM bookings
+            WHERE status = 'active' AND reminder24_sent_at IS NULL
+              AND datetime(date || ' ' || time) BETWEEN ? AND ?
+            ORDER BY date, time LIMIT 50
+            """,
+            (from_iso, to_iso),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def mark_reminder24_sent(path: str, booking_id: int) -> bool:
+    connection = _connect(path)
+    try:
+        with connection:
+            cursor = connection.execute(
+                "UPDATE bookings SET reminder24_sent_at = ? "
+                "WHERE id = ? AND reminder24_sent_at IS NULL",
+                (_now(), booking_id),
+            )
+            return cursor.rowcount > 0
     finally:
         connection.close()

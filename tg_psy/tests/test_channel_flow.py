@@ -140,3 +140,59 @@ def test_deep_link_invalid_payload_falls_back_to_welcome(path):
     reply = channel_flow.handle(path, "vk", "42", "Тест", "/start book_99999999_9999")[0]
     assert "confirm|" not in str(_buttons(reply))
     assert "book" in _buttons(reply)
+
+
+def test_reschedule_flow_moves_booking(path):
+    booking_id = db.create_channel_booking(
+        path, "vk", "42", DATE, "10:00", name="Тест", consent_version=config.CONSENT_VERSION
+    )
+    db.set_channel_consent(path, "vk", "42", config.CONSENT_VERSION)
+
+    mine = channel_flow.handle(path, "vk", "42", "Тест", "my")[0]
+    assert f"reschedule|{booking_id}" in _buttons(mine)
+    assert f"cancel|{booking_id}" in _buttons(mine)
+
+    dates = channel_flow.handle(path, "vk", "42", "Тест", f"reschedule|{booking_id}")[0]
+    assert "новую дату" in dates[0]
+
+    confirm = channel_flow.handle(path, "vk", "42", "Тест", f"time|{DATE}|12:00")[0]
+    assert f"confirm_reschedule|{DATE}|12:00" in _buttons(confirm)
+
+    done = channel_flow.handle(path, "vk", "42", "Тест", f"confirm_reschedule|{DATE}|12:00")[0]
+    assert "перенесена" in done[0].lower()
+    assert db.get_booking_full(path, booking_id)["status"] == "cancelled"
+    active = db.get_channel_bookings(path, "vk", "42", active_only=True)
+    assert [(b["date"], b["time"]) for b in active] == [(DATE, "12:00")]
+
+
+def test_waitlist_subscribe_from_taken_reply(path):
+    owner_id = db.create_channel_booking(
+        path, "max", "77", DATE, "11:00", name="Владелец",
+        consent_version=config.CONSENT_VERSION,
+    )
+    assert owner_id
+    db.set_channel_consent(path, "vk", "42", config.CONSENT_VERSION)
+
+    taken = channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|11:00")[0]
+    assert f"waitlist|{DATE}|11:00" in _buttons(taken)
+
+    reply = channel_flow.handle(path, "vk", "42", "Тест", f"waitlist|{DATE}|11:00")[0]
+    assert "листе ожидания" in reply[0]
+    assert db.waitlist_due(path, "2000-01-01T00:00:00") == []  # slot still taken
+
+    db.cancel_booking(path, owner_id)
+    waiters = db.waitlist_due(path, "2000-01-01T00:00:00")
+    assert any(w["user_id"] == "42" and w["time"] == "11:00" for w in waiters)
+
+
+def test_format_from_deep_link_reaches_booking(path):
+    db.set_channel_consent(path, "max", "77", config.CONSENT_VERSION)
+    payload = _deep_payload(DATE, "10:00") + "_extended"
+    reply = channel_flow.handle(path, "max", "77", "Тест", payload)[0]
+    assert f"confirm|{DATE}|10:00|extended" in _buttons(reply)
+    assert "Расширенная" in reply[0]
+
+    done = channel_flow.handle(path, "max", "77", "Тест", f"confirm|{DATE}|10:00|extended")[0]
+    assert "Расширенная" in done[0]
+    booking = db.get_channel_bookings(path, "max", "77", active_only=True)[0]
+    assert booking["format"] == "extended"

@@ -1,14 +1,15 @@
 """Client-facing handlers."""
 
 import asyncio
+import logging
 from datetime import datetime
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardMarkup, Message
 
-from bot import channel_flow, config, db, keyboards, privacy
+from bot import channel_flow, config, db, ics, keyboards, privacy
 from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, CONSENT_VERSION, DAYS_AHEAD, DB_PATH
 from bot.handlers import safe_send, safe_send_many, user_link
 from bot.slots import format_date_label, get_free_slots, is_slot_free, upcoming_dates
@@ -167,17 +168,19 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
 
     preset = _parse_start_payload(message.text)
     if preset and message.from_user is not None:
-        date, time = preset
+        date, time, fmt = preset
         if not _has_consent(message.from_user.id):
             await message.answer(WELCOME_TEXT, reply_markup=keyboards.main_menu_keyboard())
-            await _require_consent_message(message, resume=f"deep|{date}|{time}")
+            await _require_consent_message(message, resume=f"deep|{date}|{time}|{fmt or ''}")
             return
         if is_slot_free(DB_PATH, date, time):
+            fmt_line = f"📋 Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt in channel_flow.FORMAT_LABELS else ""
             await message.answer(
                 "Подтвердите запись:\n\n"
                 f"📅 Дата: {format_date_label(date)}\n"
-                f"🕘 Время: {time}",
-                reply_markup=keyboards.confirm_keyboard(date, time),
+                f"🕘 Время: {time}\n"
+                f"{fmt_line}",
+                reply_markup=keyboards.confirm_keyboard(date, time, fmt),
             )
             return
         await message.answer(
@@ -278,7 +281,8 @@ async def confirm_delete_me(callback: CallbackQuery, bot: Bot) -> None:
 
 @router.callback_query(F.data.startswith("consent|"))
 async def consent_choice(callback: CallbackQuery) -> None:
-    parts = callback.data.split("|") if callback.data else []
+    # maxsplit=2: resume itself contains "|" (e.g. deep|2026-12-21|10:00|diag).
+    parts = callback.data.split("|", 2) if callback.data else []
     if len(parts) != 3 or parts[1] not in {"yes", "no"}:
         await callback.answer("Некорректные данные", show_alert=True)
         return
@@ -301,13 +305,16 @@ async def consent_choice(callback: CallbackQuery) -> None:
 
     if resume.startswith("deep|"):
         parts = resume.split("|")
-        if len(parts) == 3 and _is_valid_date(parts[1]) and is_slot_free(DB_PATH, parts[1], parts[2]):
+        fmt = parts[3] if len(parts) == 4 and parts[3] in channel_flow.FORMAT_LABELS else None
+        if len(parts) in (3, 4) and _is_valid_date(parts[1]) and is_slot_free(DB_PATH, parts[1], parts[2]):
+            fmt_line = f"📋 Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt else ""
             await _edit_message(
                 callback,
                 "✅ Согласие сохранено.\n\nПодтвердите запись:\n\n"
                 f"📅 Дата: {format_date_label(parts[1])}\n"
-                f"🕘 Время: {parts[2]}",
-                keyboards.confirm_keyboard(parts[1], parts[2]),
+                f"🕘 Время: {parts[2]}\n"
+                f"{fmt_line}",
+                keyboards.confirm_keyboard(parts[1], parts[2], fmt),
             )
             return
         await _edit_message(
@@ -451,6 +458,22 @@ async def choose_time(callback: CallbackQuery) -> None:
         await callback.answer("Этот слот уже занят", show_alert=True)
         return
 
+    pending_reschedule = db.get_meta(
+        DB_PATH, channel_flow.reschedule_key("telegram", str(callback.from_user.id))
+    )
+    if pending_reschedule and str(pending_reschedule).isdigit():
+        old = db.get_booking(DB_PATH, int(pending_reschedule))
+        old_line = f"Было: {format_date_label(old['date'])}, {old['time']}\n" if old else ""
+        await _edit_message(
+            callback,
+            "Перенести запись?\n\n"
+            f"{old_line}"
+            f"Станет: {format_date_label(date)}, {time}",
+            keyboards.reschedule_confirm_keyboard(date, time),
+        )
+        await callback.answer()
+        return
+
     await _edit_message(
         callback,
         "Подтвердите запись:\n\n"
@@ -466,11 +489,12 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
     if not await _require_consent_callback(callback):
         return
     parts = callback.data.split("|") if callback.data else []
-    if len(parts) != 3 or not _is_valid_date(parts[1]):
+    if len(parts) not in (3, 4) or not _is_valid_date(parts[1]):
         await callback.answer("Некорректные данные", show_alert=True)
         return
 
-    _, date, time = parts
+    _, date, time = parts[:3]
+    fmt = parts[3] if len(parts) == 4 and parts[3] in channel_flow.FORMAT_LABELS else None
     user = callback.from_user
 
     if not is_slot_free(DB_PATH, date, time):
@@ -483,8 +507,108 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         return
 
     db.upsert_user(DB_PATH, user.id, user.full_name)
-    booking_id = db.create_booking(DB_PATH, user.id, date, time)
+    booking_id = db.create_booking(DB_PATH, user.id, date, time, format=fmt)
     if booking_id is None:
+        await callback.answer("Этот слот уже занят", show_alert=True)
+        await _edit_message(
+            callback,
+            "😔 Этот слот только что заняли. Выберите другое время.",
+            keyboards.dates_keyboard(_dates_with_free_slots()),
+        )
+        return
+
+    label = format_date_label(date)
+    fmt_line = f"📋 Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt else ""
+    await _edit_message(
+        callback,
+        "✅ Вы записаны!\n\n"
+        f"📅 Дата: {label}\n"
+        f"🕘 Время: {time}\n"
+        f"{fmt_line}\n"
+        "Если планы изменятся, перенесите или отмените запись в разделе «Мои записи».",
+        InlineKeyboardMarkup(inline_keyboard=[]),
+    )
+    await callback.answer("Запись создана")
+
+    try:
+        full = db.get_booking_full(DB_PATH, booking_id) or {}
+        payload = ics.build_for_booking(full)
+        await bot.send_document(
+            user.id,
+            BufferedInputFile(payload, filename=f"consultation-{booking_id}.ics"),
+        )
+    except Exception as exc:  # noqa: BLE001 - calendar file is best-effort
+        logging.getLogger(__name__).warning(
+            "ICS send failed for booking %s: %s", booking_id, exc.__class__.__name__
+        )
+
+    await safe_send_many(
+        bot,
+        ADMIN_IDS,
+        "🗓 <b>Новая запись</b>\n\n"
+        f"Клиент: {user_link(user.id, user.full_name)}\n"
+        f"Username: {'@' + user.username if user.username else 'не указан'}\n"
+        f"Telegram ID: {user.id}\n"
+        f"Дата: {label} ({date})\n"
+        f"Время: {time}\n"
+        + (f"Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt else "")
+        + f"Запись №{booking_id}",
+        parse_mode="HTML",
+        booking_id=booking_id,
+        kind="new_booking",
+    )
+
+
+@router.callback_query(F.data.startswith("reschedule|"))
+async def start_reschedule(callback: CallbackQuery) -> None:
+    if not await _require_consent_callback(callback):
+        return
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 2 or not parts[1].isdigit():
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+    booking_id = int(parts[1])
+    booking = db.get_booking(DB_PATH, booking_id)
+    if booking is None or booking["tg_id"] != callback.from_user.id:
+        await callback.answer("Запись не найдена", show_alert=True)
+        return
+    if booking["status"] != "active":
+        await callback.answer("Запись уже отменена", show_alert=True)
+        return
+    db.set_meta(
+        DB_PATH,
+        channel_flow.reschedule_key("telegram", str(callback.from_user.id)),
+        str(booking_id),
+    )
+    await _edit_message(
+        callback,
+        f"📅 Выберите новую дату для записи {format_date_label(booking['date'])}, {booking['time']}:",
+        keyboards.dates_keyboard(_dates_with_free_slots()),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("confirm_reschedule|"))
+async def confirm_reschedule(callback: CallbackQuery, bot: Bot) -> None:
+    if not await _require_consent_callback(callback):
+        return
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 3 or not _is_valid_date(parts[1]):
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+    _, date, time = parts
+    user = callback.from_user
+    pending = db.get_meta(
+        DB_PATH, channel_flow.reschedule_key("telegram", str(user.id))
+    )
+    if not pending or not str(pending).isdigit():
+        await callback.answer("Сеанс выбора истёк, начните заново", show_alert=True)
+        return
+    old_id = int(pending)
+    old = db.get_booking(DB_PATH, old_id)
+    new_id = db.reschedule_booking(DB_PATH, old_id, "telegram", str(user.id), date, time)
+    db.set_meta(DB_PATH, channel_flow.reschedule_key("telegram", str(user.id)), "")
+    if new_id is None or old is None:
         await callback.answer("Этот слот уже занят", show_alert=True)
         await _edit_message(
             callback,
@@ -496,27 +620,25 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
     label = format_date_label(date)
     await _edit_message(
         callback,
-        "✅ Вы записаны!\n\n"
+        "✅ Запись перенесена!\n\n"
         f"📅 Дата: {label}\n"
-        f"🕘 Время: {time}\n\n"
-        "Если планы изменятся, отмените запись в разделе «Мои записи».",
+        f"🕘 Время: {time}",
         InlineKeyboardMarkup(inline_keyboard=[]),
     )
-    await callback.answer("Запись создана")
+    await callback.answer("Запись перенесена")
 
     await safe_send_many(
         bot,
         ADMIN_IDS,
-        "🗓 <b>Новая запись</b>\n\n"
+        "📅 <b>Клиент перенёс запись</b>\n\n"
         f"Клиент: {user_link(user.id, user.full_name)}\n"
-        f"Username: {'@' + user.username if user.username else 'не указан'}\n"
         f"Telegram ID: {user.id}\n"
-        f"Дата: {label} ({date})\n"
-        f"Время: {time}\n"
-        f"Запись №{booking_id}",
+        f"Было: {format_date_label(old['date'])} ({old['date']}), {old['time']}\n"
+        f"Станет: {label} ({date}), {time}\n"
+        f"Новая запись №{new_id} (старая №{old_id} отменена)",
         parse_mode="HTML",
-        booking_id=booking_id,
-        kind="new_booking",
+        booking_id=new_id,
+        kind="reschedule",
     )
 
 

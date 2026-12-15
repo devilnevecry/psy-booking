@@ -32,6 +32,7 @@
 <script defer src="js/i18n.js?v=20261028c"></script>
 <script defer src="js/app.js?v=20261215a"></script>
 <script defer src="js/booking.js?v=20261215a"></script>
+<script defer src="js/quiz.js?v=20261215a"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -129,6 +130,7 @@
         <a class="btn btn-primary" href="#booking" data-i18n="hero_cta">Записаться на консультацию</a>
         <a class="btn btn-glass" href="#about" data-i18n="hero_more">Познакомиться</a>
       </div>
+      <p id="nextSlot" class="next-slot" hidden></p>
     </div>
     <figure class="portrait blob-a">
       <picture><source srcset="images/julia-1.webp" type="image/webp"><img src="images/julia-1.jpg" width="680" height="1362" alt="Юлия Турбасова" data-i18n-alt="hero_img_alt"></picture>
@@ -148,21 +150,21 @@
         <h3 data-i18n="price1_title">Диагностическая консультация</h3>
         <p data-i18n="price1_text">Первая встреча: знакомимся, обсуждаем запрос и поймём, подходим ли мы друг другу.</p>
         <p class="price" data-i18n="price1_price">1000 ₽</p>
-        <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
+        <a class="link" href="#booking" data-format="diag" data-i18n="book_this">Выбрать время</a>
       </article>
       <article class="card card-feat" data-reveal>
         <div class="pills"><span class="pill" data-i18n="price2_duration">60 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
         <h3 data-i18n="price2_title">Регулярные сессии</h3>
         <p data-i18n="price2_text">Для точечного разбора конкретной ситуации или когда нужна свежая опора.</p>
         <p class="price" data-i18n="price2_price">1500 ₽</p>
-        <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
+        <a class="link" href="#booking" data-format="regular" data-i18n="book_this">Выбрать время</a>
       </article>
       <article class="card" data-reveal>
         <div class="pills"><span class="pill" data-i18n="price3_duration">80 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
         <h3 data-i18n="price3_title">Расширенная сессия</h3>
         <p data-i18n="price3_text">Глубокое погружение в сложные запросы без оглядки на часы.</p>
         <p class="price" data-i18n="price3_price">2000 ₽</p>
-        <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
+        <a class="link" href="#booking" data-format="extended" data-i18n="book_this">Выбрать время</a>
       </article>
     </div>
     <p class="note" data-i18n="pricing_note">Оплата после сессии.</p>
@@ -220,6 +222,17 @@
   </div>
 </section>
 
+<section id="quiz" class="sec sec-sage">
+  <div class="wrap narrow">
+    <h2 class="h2" data-reveal data-i18n="quiz_title">Подходит ли вам терапия?</h2>
+    <p class="sub" data-reveal data-i18n="quiz_sub">Четыре коротких вопроса — без диагнозов и ярлыков, просто чтобы понять, с чего начать.</p>
+    <div id="quizBox" class="quiz card" data-reveal>
+      <div class="quiz-progress" aria-hidden="true"><span id="quizBar"></span></div>
+      <div id="quizStep" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
 <section id="faq" class="sec sec-cream">
   <div class="wrap narrow">
     <h2 class="h2" data-reveal data-i18n="faq_title">Частые вопросы</h2>
@@ -239,6 +252,7 @@
     <p class="sub on-dark" data-reveal data-i18n="booking_subtitle">Выберите свободные дату и время, затем подтвердите запись в удобном боте: Telegram, VK или MAX.</p>
     <div class="glass glass-dark panel" data-reveal>
       <div id="syncBanner" class="banner" role="status" hidden></div>
+      <p id="formatChip" class="format-chip" hidden></p>
       <div class="booking-grid">
         <div class="cal" aria-live="polite">
           <div class="cal-head"><button class="icon-btn" id="prevMonth" aria-label="Предыдущий месяц" data-i18n-aria="cal_prev">‹</button><strong id="monthLabel"></strong><button class="icon-btn" id="nextMonth" aria-label="Следующий месяц" data-i18n-aria="cal_next">›</button></div>

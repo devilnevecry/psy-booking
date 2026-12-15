@@ -334,6 +334,39 @@ async def _scan(bot: Bot, t_session, c_session) -> None:
             "автоповтор отключён. Проверьте Телемост вручную.",
         )
 
+    # 1b. Queue 24-hour reminders for bookings starting in ~24 hours.
+    reminder_from = (now + timedelta(hours=23)).isoformat(timespec="seconds")
+    reminder_to = (now + timedelta(hours=25)).isoformat(timespec="seconds")
+    for booking in db.due_reminders(config.DB_PATH, reminder_from, reminder_to):
+        user_id = booking.get("channel_user_id") or booking.get("tg_id")
+        if not user_id:
+            continue
+        db.queue_channel_message(
+            config.DB_PATH,
+            booking.get("channel") or "telegram",
+            str(user_id),
+            "Напоминаю: завтра, "
+            + _slot(booking)
+            + ", состоится консультация.\n"
+            "Ссылка на видеовстречу придёт сюда за 15 минут до начала.\n"
+            "Если планы изменились, отмените или перенесите запись через «Мои записи».",
+        )
+        db.mark_reminder24_sent(config.DB_PATH, int(booking["id"]))
+
+    # 1c. Notify waitlisted clients whose slot has freed up.
+    for waiter in db.waitlist_due(config.DB_PATH, now.isoformat(timespec="seconds")):
+        db.queue_channel_message(
+            config.DB_PATH,
+            waiter["channel"],
+            str(waiter["user_id"]),
+            "🔔 Освободилось время: "
+            + _slot(waiter)
+            + ".\n"
+            "Чтобы занять этот слот, откройте бота и нажмите «Записаться» — "
+            "время может быстро уйти.",
+        )
+        db.mark_waitlist_notified(config.DB_PATH, int(waiter["id"]))
+
     configured = telemost.is_configured()
 
     for booking in bookings:

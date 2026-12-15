@@ -252,3 +252,33 @@ def test_ambiguous_meeting_renotifies_admin_once_per_hour(path):
 
     _scan()  # hourly marker suppresses the duplicate reminder
     assert len(db.admin_events_due(path, now_ts=4102444800)) == 1
+
+
+def test_reminder24_queued_once_via_outbound(path):
+    start = FROZEN_NOW + timedelta(hours=24)
+    date, time = start.date().isoformat(), start.strftime("%H:%M")
+    booking_id = db.create_channel_booking(
+        path, "telegram", "4242", date, time, name="Тест",
+        consent_version=config.CONSENT_VERSION,
+    )
+    assert booking_id
+
+    _scan()
+    queued = db.due_channel_messages(path, "telegram")
+    assert len(queued) == 1
+    assert "Напоминаю" in queued[0]["text"]
+    assert queued[0]["user_id"] == "4242"
+
+    _scan()  # marked sent: no duplicate queueing
+    assert len(db.due_channel_messages(path, "telegram")) == 1
+
+
+def test_waitlist_notification_queued_when_slot_frees(path):
+    date, time = _slot(24 * 60)
+    db.add_waitlist(path, "max", "55", "Ждун", date, time)
+
+    _scan()
+    queued = db.due_channel_messages(path, "max")
+    assert len(queued) == 1
+    assert "Освободилось время" in queued[0]["text"]
+    assert db.waitlist_due(path, "2100-01-01T00:00:00") == []

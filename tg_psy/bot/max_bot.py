@@ -246,6 +246,10 @@ async def run() -> None:
             except Exception:  # noqa: BLE001
                 logger.exception("MAX spool watcher error")
             try:
+                await channels.deliver_queued(config.DB_PATH, "max", session=session)
+            except Exception:  # noqa: BLE001 - queue drain must not kill the watcher
+                logger.exception("MAX outbound queue drain failed")
+            try:
                 db.set_meta(config.DB_PATH, "hb_max", int(time.time()))
             except Exception:  # noqa: BLE001 - heartbeat must not kill the watcher
                 pass

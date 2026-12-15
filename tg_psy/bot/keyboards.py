@@ -36,13 +36,25 @@ def times_keyboard(date: str, times: Sequence[str]) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def confirm_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
+def confirm_keyboard(date: str, time: str, fmt: str | None = None) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+    payload = f"confirm|{date}|{time}" + (f"|{fmt}" if fmt else "")
     builder.button(
         text="✅ Подтвердить",
-        callback_data=f"confirm|{date}|{time}",
+        callback_data=payload,
     )
     builder.button(text="⬅️ Назад", callback_data=f"back|times|{date}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def reschedule_confirm_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="✅ Да, перенести",
+        callback_data=f"confirm_reschedule|{date}|{time}",
+    )
+    builder.button(text="🏠 В меню", callback_data="menu|main")
     builder.adjust(1)
     return builder.as_markup()
 
@@ -54,6 +66,10 @@ def client_bookings_keyboard(
     for booking in bookings:
         if booking["status"] != "active":
             continue
+        builder.button(
+            text=f"📅 Перенести {booking['date']} {booking['time']}",
+            callback_data=f"reschedule|{booking['id']}",
+        )
         builder.button(
             text=f"❌ Отменить {booking['date']} {booking['time']}",
             callback_data=f"cancel|{booking['id']}",

@@ -9,10 +9,11 @@
     banner: $('syncBanner'), month: $('monthLabel'), prev: $('prevMonth'), next: $('nextMonth'), daysHead: $('calDays'),
     cal: $('calendar'), slotsTitle: $('slotsTitle'), slots: $('slots'), pick: $('channelPick'), info: $('selectedInfo'),
     err: $('formError'), note: $('channelNote'), tg: $('botTg'), vk: $('botVk'), max: $('botMax'),
-    contactVk: $('contactBotVk'), contactMax: $('contactBotMax'), section: $('booking')
+    contactVk: $('contactBotVk'), contactMax: $('contactBotMax'), section: $('booking'),
+    nextSlot: $('nextSlot'), formatChip: $('formatChip')
   };
   var S = { days: null, rev: 0, today: null, seq: 0, applied: 0, inflight: 0, fails: 0, lastOk: 0, view: null,
-            sel: null, inView: false, timer: null, links: null, linksFailed: false };
+            sel: null, inView: false, timer: null, links: null, linksFailed: false, format: null, tzOffset: '+03:00' };
 
   function lang() { return window.SITE_LANG === 'en' ? 'en' : 'ru'; }
   function T(key, vars) {
@@ -25,8 +26,9 @@
   function human(dateKey) {
     var p = dateKey.split('-'); return p[2] + ' ' + T('months')[+p[1] - 1].toLowerCase() + ' ' + p[0];
   }
-  function tgPayload(dateKey, time) {
-    return 'book_' + dateKey.replace(/-/g, '') + '_' + time.replace(':', '');
+  function tgPayload(dateKey, time, fmt) {
+    var payload = 'book_' + dateKey.replace(/-/g, '') + '_' + time.replace(':', '');
+    return fmt ? payload + '_' + fmt : payload;
   }
   function withStart(base, payload) {
     if (!base) return '';
@@ -72,8 +74,8 @@
     if (!S.links || !S.links[channel] || !S.sel) return '';
     // Telegram and MAX accept a start payload; VK community links cannot
     // prefill a message, so VK opens the dialog without a preselected slot.
-    if (channel === 'telegram') return withStart(S.links.telegram, tgPayload(S.sel.date, S.sel.time));
-    if (channel === 'max') return withStart(S.links.max, tgPayload(S.sel.date, S.sel.time));
+    if (channel === 'telegram') return withStart(S.links.telegram, tgPayload(S.sel.date, S.sel.time, S.format));
+    if (channel === 'max') return withStart(S.links.max, tgPayload(S.sel.date, S.sel.time, S.format));
     return S.links[channel];
   }
 
@@ -89,8 +91,10 @@
         if (seq < S.applied || d.rev < S.rev) return;
         S.applied = seq; S.rev = d.rev; S.days = d.days; S.fails = 0; S.lastOk = Date.now();
         S.today = (d.serverTime || '').slice(0, 10) || S.today;
+        var tzMatch = (d.serverTime || '').match(/([+-]\d{2}:\d{2})$/);
+        if (tzMatch) S.tzOffset = tzMatch[1];
         if (!S.view) { var t = new Date(); S.view = { y: t.getFullYear(), m: t.getMonth() }; if (S.today) { S.view = { y: +S.today.slice(0, 4), m: +S.today.slice(5, 7) - 1 }; } }
-        reconcileSelection(); render();
+        reconcileSelection(); render(); updateNextSlot();
       })
       .catch(function () { S.fails++; render(); })
       .then(function () { clearTimeout(to); S.inflight--; });
@@ -146,6 +150,37 @@
     renderSlots(st);
   }
   var animatedSlotsFor = null;
+  function localTimeLabel(dateKey, time) {
+    try {
+      var d = new Date(dateKey + 'T' + time + ':00' + (S.tzOffset || '+03:00'));
+      if (isNaN(d)) return null;
+      var loc = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      return loc !== time ? loc : null;
+    } catch (e) { return null; }
+  }
+  function updateNextSlot() {
+    var node = el.nextSlot;
+    if (!node) return;
+    var dates = Object.keys(S.days || {}).sort();
+    for (var i = 0; i < dates.length; i++) {
+      var list = S.days[dates[i]] || [];
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].free) {
+          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t });
+          node.hidden = false;
+          return;
+        }
+      }
+    }
+    node.hidden = true;
+  }
+  function updateFormatChip() {
+    var node = el.formatChip;
+    if (!node) return;
+    if (!S.format) { node.hidden = true; return; }
+    node.textContent = T('format_selected', { format: T('fmt_' + S.format) });
+    node.hidden = false;
+  }
   function renderSlots(st) {
     el.slots.textContent = '';
     var date = S.view && S.view.date;
@@ -162,6 +197,15 @@
         if (animateSlots && s.free) {
           b.classList.add('slot-in');
           b.style.animationDelay = Math.min(i * 45, 400) + 'ms';
+        }
+        if (s.free) {
+          var locLabel = localTimeLabel(date, s.t);
+          if (locLabel) {
+            var tz = document.createElement('span');
+            tz.className = 'slot-tz';
+            tz.textContent = '· ' + locLabel;
+            b.appendChild(tz);
+          }
         }
         el.slots.appendChild(b);
       });
@@ -215,7 +259,10 @@
   window.addEventListener('focus', function () { refreshNow('focus'); });
   window.addEventListener('online', function () { refreshNow('online'); });
   window.addEventListener('pageshow', function (e) { if (e.persisted) refreshNow('bfcache'); });
-  document.addEventListener('langchange', function () { render(); });
+  document.addEventListener('langchange', function () { render(); updateNextSlot(); updateFormatChip(); });
+  document.querySelectorAll('[data-format]').forEach(function (a) {
+    a.addEventListener('click', function () { S.format = a.dataset.format; updateFormatChip(); });
+  });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (en) {
       var was = S.inView; S.inView = en[0].isIntersecting; if (S.inView && !was) refreshNow('enter');

@@ -173,6 +173,7 @@ async def run() -> None:
                 updates, server = await poll(session, server)
                 for update in updates:
                     await handle_update(session, update)
+                await channels.deliver_queued(config.DB_PATH, "vk", session=session)
                 try:
                     db.set_meta(config.DB_PATH, "hb_vk", int(time.time()))
                 except Exception:  # noqa: BLE001 - heartbeat must not kill polling

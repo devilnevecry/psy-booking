@@ -32,6 +32,7 @@ window.I18N_EN = {
   step2: 'Confirm the booking in the Telegram, VK or MAX bot and give consent to data processing.',
   step3: 'The time is held after you confirm in the bot. 15 minutes before the start the bot sends your video-meeting link. Payment is after the session.',
   faq_title: 'Frequently asked questions', faq1_q: 'How do the consultations work?',
+  quiz_title: 'Is therapy right for you?', quiz_sub: 'Four short questions — no diagnoses or labels, just to see where to start.',
   contacts_format: 'Sessions are online only — video call in your preferred messenger. From any country and city, anywhere in the world.',
   faq2_q: 'How long is a session and what does it cost?', faq2_a: 'Diagnostic consultation — 60 minutes, 1000 RUB; regular session — 60 minutes, 1500 RUB; extended — 80 minutes, 2000 RUB.',
   faq3_q: 'When do I pay?', faq_cancel_q: 'Can I cancel or reschedule a consultation?',
@@ -44,6 +45,8 @@ window.I18N_EN = {
   no_sensitive: 'Please do not enter health information or other sensitive data here — we can discuss it during the consultation.',
   consent_age: 'I confirm that I am 18 or older and give my', consent_link: 'consent to personal data processing', consent_post: 'to book a consultation.',
   privacy_pre: 'More:', booking_submit: 'Book', contacts_title: 'Write to me — to get started',
+  next_free: 'Next available time: {date} at {time}', format_selected: 'Selected format: {format}',
+  fmt_diag: 'Diagnostic consultation (60 minutes)', fmt_regular: 'Regular session (60 minutes)', fmt_extended: 'Extended session (80 minutes)',
   bot_telegram: 'Book via Telegram', bot_vk: 'Book via VK', bot_max: 'Book via MAX',
   bot_privacy: 'You will give consent to personal data processing in the bot before confirming the booking.',
   contacts_subtitle: 'Convenient ways to connect — without stress or long waits.',
@@ -66,7 +69,9 @@ window.I18N_RT = {
     botNotHeld: 'Время не резервируется на сайте: запись подтверждается в боте. Если слот успеют занять, бот предложит другое время.',
     channelSoon: 'Кнопки VK и MAX появятся, когда владелец подключит этих ботов. Пока доступна запись через Telegram.',
     linksFailed: 'Не удалось получить ссылки на ботов. Обновите страницу или откройте Telegram-бота.',
-    gone: 'Это время только что заняли. Выберите другое — расписание обновлено.', selGone: 'Выбранное вами время стало недоступно. Выберите другое.' },
+    gone: 'Это время только что заняли. Выберите другое — расписание обновлено.', selGone: 'Выбранное вами время стало недоступно. Выберите другое.',
+    next_free: 'Ближайшее свободное время: {date} в {time}', format_selected: 'Выбран формат: {format}',
+    fmt_diag: 'Диагностическая консультация (60 минут)', fmt_regular: 'Регулярная сессия (60 минут)', fmt_extended: 'Расширенная сессия (80 минут)' },
   en: { months: 'January,February,March,April,May,June,July,August,September,October,November,December'.split(','), days: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun'.split(','),
     selected: 'You selected: {date} at {time}', slots: 'Available times:', full: 'No free times on this date. Please choose another day.', pick: 'Choose a date to see available times',
     noDays: 'No free dates yet. Message me and we will find a time.', loading: 'Loading schedule…',
@@ -75,5 +80,7 @@ window.I18N_RT = {
     botNotHeld: 'The website does not reserve the slot: the booking is confirmed in the bot. If the time is taken meanwhile, the bot will offer another one.',
     channelSoon: 'The VK and MAX buttons appear once the owner connects those bots. Telegram booking is available now.',
     linksFailed: 'Could not load bot links. Refresh the page or open the Telegram bot.',
-    gone: 'That time was just taken. Please choose another — the schedule has been updated.', selGone: 'The time you selected is no longer available. Please choose another.' }
+    gone: 'That time was just taken. Please choose another — the schedule has been updated.', selGone: 'The time you selected is no longer available. Please choose another.',
+    next_free: 'Next available time: {date} at {time}', format_selected: 'Selected format: {format}',
+    fmt_diag: 'Diagnostic consultation (60 minutes)', fmt_regular: 'Regular session (60 minutes)', fmt_extended: 'Extended session (80 minutes)' }
 };

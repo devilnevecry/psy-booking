@@ -20,7 +20,7 @@ from typing import Any
 
 import aiohttp
 
-from bot import config, redact
+from bot import config, db, redact
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +104,37 @@ async def send_admin_texts(bot: Any, text: str) -> tuple[bool, str]:
         except Exception as exc:  # noqa: BLE001 - one blocked admin must not stop the rest
             last_error = redact.redact_text(exc.__class__.__name__)
     return delivered, last_error
+
+
+async def deliver_queued(
+    path: str,
+    channel: str,
+    *,
+    telegram_bot: Any = None,
+    session: aiohttp.ClientSession | None = None,
+) -> int:
+    """Send due outbound_messages for one channel; return how many went out."""
+    sent = 0
+    for message in db.due_channel_messages(path, channel):
+        try:
+            await send(channel, str(message["user_id"]), message["text"],
+                       telegram_bot=telegram_bot, session=session)
+        except ChannelError as exc:
+            if exc.retryable:
+                db.channel_message_failed(path, int(message["id"]), int(message["attempts"]), str(exc))
+            else:
+                logger.warning("Outbound message %s dropped: %s", message["id"], str(exc)[:120])
+                db.channel_message_failed(
+                    path, int(message["id"]), int(message["attempts"]), str(exc), drop=True
+                )
+        except Exception as exc:  # noqa: BLE001 - delivery must not kill the loop
+            db.channel_message_failed(
+                path, int(message["id"]), int(message["attempts"]), redact.redact_text(str(exc))
+            )
+        else:
+            db.channel_message_sent(path, int(message["id"]))
+            sent += 1
+    return sent
 
 
 # ------------------------------------------------------------------ telegram

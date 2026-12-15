@@ -34,6 +34,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   preselection (VK links cannot prefill), channel heartbeats in
   `health.php`, Dependabot for pip/GitHub Actions, and PHP smoke + slots
   contract CI jobs. Bot test suite: 137 tests.
+- Feature pass: Apple-style motion on the site (scroll reveals with blur
+  and stagger, word-by-word statement reveal, smooth FAQ accordion,
+  portrait tilt, rotating strip phrases, parallax backgrounds, shrinking
+  glass header with hover scaling, slot preselection animations),
+  nearest-free-slot pill in the hero, visitor-timezone labels on slots,
+  a four-question therapy-fit quiz, and pricing-card format preselection
+  carried into bot deep links (`format` column). Bots gained rescheduling,
+  a waitlist for taken slots with notifications via a shared outbound
+  queue, 24-hour reminders, and Telegram `.ics` calendar files.
+  Bot test suite: 153 tests.
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 
