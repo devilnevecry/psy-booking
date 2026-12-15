@@ -123,7 +123,7 @@ flowchart LR
 ## Структура репозитория
 
 ```text
-psychologist_site/
+psy-booking/
 ├── site/                    # публичный веб-корень (juliaturbasova.ru)
 │   ├── index.html           # лендинг
 │   ├── css/ js/ images/     # стили, скрипты, изображения
@@ -176,8 +176,8 @@ psychologist_site/
 ### 1. Конфигурация
 
 ```bash
-git clone https://github.com/devilnevecry/psychologist_site.git
-cd psychologist_site
+git clone https://github.com/devilnevecry/psy-booking.git
+cd psy-booking
 
 cp app/.env.example app/.env
 cp tg_psy/.env.example tg_psy/.env
