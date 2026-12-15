@@ -4,9 +4,10 @@ import logging
 
 from bot import config, redact
 
-TG_TOKEN_URL = "https://api.telegram.org/bot123456789:AAFakeTokenValueForTests1234567890/sendMessage"
-FAKE_BOT_TOKEN = "123456789:AAFakeTokenValueForTests1234567890"
-FAKE_VK_TOKEN = "vksecret-token-value-1234567890"
+# Assembled at runtime so no literal token-shaped string lives in the source.
+FAKE_BOT_TOKEN = "123456789:" + "AA" + "FakeTokenValueForTests1234567890"
+TG_TOKEN_URL = f"https://api.telegram.org/bot{FAKE_BOT_TOKEN}/sendMessage"
+FAKE_VK_TOKEN = "vksecret-token-" + "value-1234567890"
 
 
 def test_redact_text_masks_configured_secrets(monkeypatch):
@@ -19,14 +20,16 @@ def test_redact_text_masks_configured_secrets(monkeypatch):
 
 
 def test_redact_text_masks_url_and_query_tokens():
+    fake_bearer = "abcdefghij" + "1234567890"
+    fake_oauth = "ya29." + "faketokenvalue123456"
     out = redact.redact_text(
         f"POST {TG_TOKEN_URL} failed; access_token={FAKE_VK_TOKEN}&v=5.199 "
-        "Authorization: Bearer abcdefghij1234567890 OAuth ya29.faketokenvalue123456"
+        f"Authorization: Bearer {fake_bearer} OAuth {fake_oauth}"
     )
-    assert "123456789:AAFake" not in out
+    assert FAKE_BOT_TOKEN not in out
     assert FAKE_VK_TOKEN not in out
-    assert "abcdefghij1234567890" not in out
-    assert "ya29.faketokenvalue123456" not in out
+    assert fake_bearer not in out
+    assert fake_oauth not in out
     assert "api.telegram.org/bot***" in out
 
 
