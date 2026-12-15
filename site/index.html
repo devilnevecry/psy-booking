@@ -28,10 +28,10 @@
 <link rel="icon" href="images/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <link rel="preload" as="image" href="images/meadow-hero.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=20261028c">
+<link rel="stylesheet" href="css/style.css?v=20261215a">
 <script defer src="js/i18n.js?v=20261028c"></script>
-<script defer src="js/app.js?v=20261028c"></script>
-<script defer src="js/booking.js?v=20261028c"></script>
+<script defer src="js/app.js?v=20261215a"></script>
+<script defer src="js/booking.js?v=20261215a"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -120,7 +120,7 @@
 
 <main id="top">
 <section class="hero">
-  <picture class="bg"><source srcset="images/meadow-hero.webp" type="image/webp"><img src="images/meadow-hero.jpg" alt="" width="1920" height="1200" fetchpriority="high"></picture>
+  <picture class="bg" data-parallax="0.06"><source srcset="images/meadow-hero.webp" type="image/webp"><img src="images/meadow-hero.jpg" alt="" width="1920" height="1200" fetchpriority="high"></picture>
   <div class="hero-inner">
     <div class="hero-copy">
       <h1 class="display" data-i18n="hero_title">Юлия Турбасова — психолог.</h1>
@@ -140,24 +140,24 @@
 
 <section id="pricing" class="sec">
   <div class="wrap">
-    <h2 class="h2" data-i18n="pricing_title">Честная стоимость без допродаж</h2>
-    <p class="sub" data-i18n="pricing_intro">Никаких пакетов и «выгодных» предложений с подвохом. Я не продаю оптовые сессии, потому что уважаю ваше право решать, сколько встреч вам нужно. Вы платите только за то, что используете — с полным фокусом на вашу задачу.</p>
+    <h2 class="h2" data-reveal data-i18n="pricing_title">Честная стоимость без допродаж</h2>
+    <p class="sub" data-reveal data-i18n="pricing_intro">Никаких пакетов и «выгодных» предложений с подвохом. Я не продаю оптовые сессии, потому что уважаю ваше право решать, сколько встреч вам нужно. Вы платите только за то, что используете — с полным фокусом на вашу задачу.</p>
     <div class="grid3">
-      <article class="card">
+      <article class="card" data-reveal>
         <div class="pills"><span class="pill" data-i18n="price1_duration">60 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
         <h3 data-i18n="price1_title">Диагностическая консультация</h3>
         <p data-i18n="price1_text">Первая встреча: знакомимся, обсуждаем запрос и поймём, подходим ли мы друг другу.</p>
         <p class="price" data-i18n="price1_price">1000 ₽</p>
         <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
       </article>
-      <article class="card card-feat">
+      <article class="card card-feat" data-reveal>
         <div class="pills"><span class="pill" data-i18n="price2_duration">60 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
         <h3 data-i18n="price2_title">Регулярные сессии</h3>
         <p data-i18n="price2_text">Для точечного разбора конкретной ситуации или когда нужна свежая опора.</p>
         <p class="price" data-i18n="price2_price">1500 ₽</p>
         <a class="link" href="#booking" data-i18n="book_this">Выбрать время</a>
       </article>
-      <article class="card">
+      <article class="card" data-reveal>
         <div class="pills"><span class="pill" data-i18n="price3_duration">80 минут</span><span class="pill" data-i18n="format">Онлайн</span></div>
         <h3 data-i18n="price3_title">Расширенная сессия</h3>
         <p data-i18n="price3_text">Глубокое погружение в сложные запросы без оглядки на часы.</p>
@@ -170,18 +170,18 @@
 </section>
 
 <section class="statement">
-  <picture class="bg"><source srcset="images/meadow-statement.webp" type="image/webp"><img src="images/meadow-statement.jpg" alt="" width="1920" height="1100" loading="lazy" decoding="async"></picture>
-  <div class="blob-panel blob-b">
+  <picture class="bg" data-parallax="0.09"><source srcset="images/meadow-statement.webp" type="image/webp"><img src="images/meadow-statement.jpg" alt="" width="1920" height="1100" loading="lazy" decoding="async"></picture>
+  <div class="blob-panel blob-b" data-reveal>
     <p data-i18n="statement">Помогаю находить опоры внутри себя и постепенно выстраивать жизнь, в которой вам будет легче дышать.</p>
   </div>
 </section>
 
 <section id="about" class="sec about">
   <div class="wrap two">
-    <figure class="portrait blob-c">
+    <figure class="portrait blob-c" data-reveal>
       <picture><source srcset="images/julia-2.webp" type="image/webp"><img src="images/julia-2.jpg" width="780" height="1165" alt="Юлия Турбасова" loading="lazy" decoding="async" data-i18n-alt="hero_img_alt"></picture>
     </figure>
-    <div>
+    <div data-reveal>
       <h2 class="h2" data-i18n="about_title">Обо мне</h2>
       <p class="sub" data-i18n-html="hero_text">В работе опираюсь на признанные психологические подходы, но главное для меня — это живой контакт и ваше состояние. Помогаю находить опоры внутри себя, лучше понимать свои чувства и постепенно выстраивать жизнь, в которой вам будет легче дышать.<br><br>Работаю онлайн по всему миру.</p>
       <h3 class="h3" data-i18n="education_title">Образование</h3>
@@ -197,13 +197,13 @@
 
 <section id="methods" class="sec sec-sage">
   <div class="wrap">
-    <h2 class="h2" data-i18n="methods_title">Не просто разговор по душам</h2>
-    <p class="sub" data-i18n="methods_subtitle">Я опираюсь на признанные психологические подходы, а не на обещания быстрого результата</p>
+    <h2 class="h2" data-reveal data-i18n="methods_title">Не просто разговор по душам</h2>
+    <p class="sub" data-reveal data-i18n="methods_subtitle">Я опираюсь на признанные психологические подходы, а не на обещания быстрого результата</p>
     <div class="grid2">
-      <article class="card flat"><h3 data-i18n="method1_title">Когнитивно-поведенческий подход (КПТ)</h3><p data-i18n="method1_text">Будем учиться замечать автоматические мысли, которые усиливают тревогу и апатию, и искать более опорные способы реагирования.</p></article>
-      <article class="card flat"><h3 data-i18n="method2_title">Экзистенциальный подход</h3><p data-i18n="method2_text">Помогу найти собственные смыслы и опоры, особенно в периоды кризисов.</p></article>
-      <article class="card flat"><h3 data-i18n="method3_title">Техники осознанности (mindfulness)</h3><p data-i18n="method3_text">Исследуем способы лучше замечать тревогу и справляться с ней через простые практики присутствия.</p></article>
-      <article class="card flat"><h3 data-i18n="method4_title">Творческие техники</h3><p data-i18n="method4_text">Мягкие творческие упражнения — даже если вы не умеете рисовать.</p></article>
+      <article class="card flat" data-reveal><h3 data-i18n="method1_title">Когнитивно-поведенческий подход (КПТ)</h3><p data-i18n="method1_text">Будем учиться замечать автоматические мысли, которые усиливают тревогу и апатию, и искать более опорные способы реагирования.</p></article>
+      <article class="card flat" data-reveal><h3 data-i18n="method2_title">Экзистенциальный подход</h3><p data-i18n="method2_text">Помогу найти собственные смыслы и опоры, особенно в периоды кризисов.</p></article>
+      <article class="card flat" data-reveal><h3 data-i18n="method3_title">Техники осознанности (mindfulness)</h3><p data-i18n="method3_text">Исследуем способы лучше замечать тревогу и справляться с ней через простые практики присутствия.</p></article>
+      <article class="card flat" data-reveal><h3 data-i18n="method4_title">Творческие техники</h3><p data-i18n="method4_text">Мягкие творческие упражнения — даже если вы не умеете рисовать.</p></article>
     </div>
     <p class="note" data-i18n="methods_note">Все техники адаптированы под онлайн-формат и только для индивидуальной работы.</p>
   </div>
@@ -211,33 +211,33 @@
 
 <section class="sec">
   <div class="wrap">
-    <h2 class="h2" data-i18n="steps_title">Как проходит запись</h2>
+    <h2 class="h2" data-reveal data-i18n="steps_title">Как проходит запись</h2>
     <ol class="steps">
-      <li><b>1</b><span data-i18n="step1">Выберите дату и время в календаре ниже.</span></li>
-      <li><b>2</b><span data-i18n="step2">Подтвердите запись в боте Telegram, VK или MAX и дайте согласие на обработку данных.</span></li>
-      <li><b>3</b><span data-i18n="step3">Время закрепляется после подтверждения в боте. За 15 минут до начала бот пришлёт ссылку на видеовстречу. Оплата — после сессии.</span></li>
+      <li data-reveal><b>1</b><span data-i18n="step1">Выберите дату и время в календаре ниже.</span></li>
+      <li data-reveal><b>2</b><span data-i18n="step2">Подтвердите запись в боте Telegram, VK или MAX и дайте согласие на обработку данных.</span></li>
+      <li data-reveal><b>3</b><span data-i18n="step3">Время закрепляется после подтверждения в боте. За 15 минут до начала бот пришлёт ссылку на видеовстречу. Оплата — после сессии.</span></li>
     </ol>
   </div>
 </section>
 
 <section id="faq" class="sec sec-cream">
   <div class="wrap narrow">
-    <h2 class="h2" data-i18n="faq_title">Частые вопросы</h2>
-    <details><summary data-i18n="faq1_q">Как проходят консультации?</summary><p data-i18n="contacts_format">Консультации проходят только онлайн — видеозвонок в удобном для вас мессенджере. Из любой страны и города, из любой точки мира.</p></details>
-    <details><summary data-i18n="faq2_q">Сколько длится сессия и сколько она стоит?</summary><p data-i18n="faq2_a">Диагностическая консультация — 60 минут, 1000 ₽; регулярная сессия — 60 минут, 1500 ₽; расширенная — 80 минут, 2000 ₽.</p></details>
-    <details><summary data-i18n="faq3_q">Когда нужно платить?</summary><p data-i18n="pricing_note">Оплата после сессии.</p></details>
-    <details><summary data-i18n="faq_cancel_q">Можно ли отменить или перенести консультацию?</summary><p data-i18n="faq_cancel_a">Да. Отмена или перенос бесплатны, если вы сообщите не позднее чем за 24 часа до начала. Более поздние изменения согласуем индивидуально.</p></details>
-    <details><summary data-i18n="faq4_q">Как быстро вы ответите?</summary><p data-i18n="contacts_response">Отвечаю в течение дня</p></details>
-    <details><summary data-i18n="faq5_q">Это экстренная помощь?</summary><p data-i18n="faq5_a">Нет. Онлайн-консультации не заменяют экстренную помощь. Если вам или кому-то рядом угрожает опасность, позвоните по единому номеру экстренных служб 112 (в России) или обратитесь в местную экстренную службу.</p></details>
+    <h2 class="h2" data-reveal data-i18n="faq_title">Частые вопросы</h2>
+    <details data-reveal><summary data-i18n="faq1_q">Как проходят консультации?</summary><p data-i18n="contacts_format">Консультации проходят только онлайн — видеозвонок в удобном для вас мессенджере. Из любой страны и города, из любой точки мира.</p></details>
+    <details data-reveal><summary data-i18n="faq2_q">Сколько длится сессия и сколько она стоит?</summary><p data-i18n="faq2_a">Диагностическая консультация — 60 минут, 1000 ₽; регулярная сессия — 60 минут, 1500 ₽; расширенная — 80 минут, 2000 ₽.</p></details>
+    <details data-reveal><summary data-i18n="faq3_q">Когда нужно платить?</summary><p data-i18n="pricing_note">Оплата после сессии.</p></details>
+    <details data-reveal><summary data-i18n="faq_cancel_q">Можно ли отменить или перенести консультацию?</summary><p data-i18n="faq_cancel_a">Да. Отмена или перенос бесплатны, если вы сообщите не позднее чем за 24 часа до начала. Более поздние изменения согласуем индивидуально.</p></details>
+    <details data-reveal><summary data-i18n="faq4_q">Как быстро вы ответите?</summary><p data-i18n="contacts_response">Отвечаю в течение дня</p></details>
+    <details data-reveal><summary data-i18n="faq5_q">Это экстренная помощь?</summary><p data-i18n="faq5_a">Нет. Онлайн-консультации не заменяют экстренную помощь. Если вам или кому-то рядом угрожает опасность, позвоните по единому номеру экстренных служб 112 (в России) или обратитесь в местную экстренную службу.</p></details>
   </div>
 </section>
 
 <section id="booking" class="booking">
-  <picture class="bg"><source srcset="images/meadow-final.webp" type="image/webp"><img src="images/meadow-final.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
+  <picture class="bg" data-parallax="0.05"><source srcset="images/meadow-final.webp" type="image/webp"><img src="images/meadow-final.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
   <div class="wrap">
-    <h2 class="h2 on-dark" data-i18n="booking_title">Онлайн-запись</h2>
-    <p class="sub on-dark" data-i18n="booking_subtitle">Выберите свободные дату и время, затем подтвердите запись в удобном боте: Telegram, VK или MAX.</p>
-    <div class="glass glass-dark panel">
+    <h2 class="h2 on-dark" data-reveal data-i18n="booking_title">Онлайн-запись</h2>
+    <p class="sub on-dark" data-reveal data-i18n="booking_subtitle">Выберите свободные дату и время, затем подтвердите запись в удобном боте: Telegram, VK или MAX.</p>
+    <div class="glass glass-dark panel" data-reveal>
       <div id="syncBanner" class="banner" role="status" hidden></div>
       <div class="booking-grid">
         <div class="cal" aria-live="polite">
@@ -268,9 +268,9 @@
 
 <section id="contacts" class="sec">
   <div class="wrap">
-    <h2 class="h2" data-i18n="contacts_title">Напишите мне — чтобы начать</h2>
-    <p class="sub" data-i18n="contacts_subtitle">Удобные способы связи — без нервов и долгих ожиданий.</p>
-    <div class="chips">
+    <h2 class="h2" data-reveal data-i18n="contacts_title">Напишите мне — чтобы начать</h2>
+    <p class="sub" data-reveal data-i18n="contacts_subtitle">Удобные способы связи — без нервов и долгих ожиданий.</p>
+    <div class="chips" data-reveal>
       <a class="btn btn-glass-light" href="https://t.me/psycho_julia" target="_blank" rel="noopener noreferrer" data-i18n="contact_tg">Написать в Telegram</a>
       <a class="btn btn-glass-light" href="https://t.me/juliaturbasovabot" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot">Записаться через бот</a>
       <a class="btn btn-glass-light" id="contactBotVk" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot_vk" hidden>Записаться через VK-бота</a>
@@ -279,8 +279,8 @@
       <a class="btn btn-glass-light" href="http://vk.com/write1105786199" target="_blank" rel="noopener noreferrer" data-i18n="contact_vk">Написать в ВКонтакте</a>
       <a class="btn btn-glass-light" href="https://www.avito.ru/user/74664c97c73a208ea9275a5a7291e1ad/profile?src=sharing" target="_blank" rel="noopener noreferrer" data-i18n="contact_avito">Написать на Авито</a>
     </div>
-    <h3 class="h3" data-i18n="channels_title">Каналы</h3>
-    <div class="chips">
+    <h3 class="h3" data-reveal data-i18n="channels_title">Каналы</h3>
+    <div class="chips" data-reveal>
       <a class="btn btn-glass-light" href="https://t.me/berezhny_dialog" target="_blank" rel="noopener noreferrer" data-i18n="channel_tg">Telegram-канал</a>
       <a class="btn btn-glass-light" href="https://vk.ru/club240296520" target="_blank" rel="noopener noreferrer" data-i18n="channel_vk">VK-группа</a>
     </div>

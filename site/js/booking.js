@@ -145,6 +145,7 @@
     }
     renderSlots(st);
   }
+  var animatedSlotsFor = null;
   function renderSlots(st) {
     el.slots.textContent = '';
     var date = S.view && S.view.date;
@@ -152,13 +153,19 @@
     else {
       var list = S.days[date] || [], anyFree = list.some(function (s) { return s.free; });
       el.slotsTitle.textContent = anyFree ? T('slots') : T('full');
-      list.forEach(function (s) {
+      var animateSlots = animatedSlotsFor !== date;
+      list.forEach(function (s, i) {
         var b = document.createElement('button'); b.type = 'button'; b.dataset.time = s.t; b.dataset.date = date;
         b.className = 'slot' + (s.free ? '' : ' taken') + (S.sel && S.sel.date === date && S.sel.time === s.t ? ' sel' : '');
         b.textContent = s.t + (s.free ? '' : ' · ' + T('taken')); b.disabled = !s.free || st === 'hard';
         b.setAttribute('aria-pressed', String(!!(S.sel && S.sel.date === date && S.sel.time === s.t)));
+        if (animateSlots && s.free) {
+          b.classList.add('slot-in');
+          b.style.animationDelay = Math.min(i * 45, 400) + 'ms';
+        }
         el.slots.appendChild(b);
       });
+      if (animateSlots) animatedSlotsFor = date;
     }
     renderPicker(st);
   }

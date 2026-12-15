@@ -77,4 +77,61 @@
   $('#cookieDecline').addEventListener('click', function () { store.set('analytics', 'no'); applyChoice(); });
   $('#cookieSettings').addEventListener('click', function () { bar.hidden = false; });
   applyChoice();
+
+  // ---- motion: reveals, parallax, header state (skipped for reduced motion) ----
+  var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!reducedMotion) {
+    var revealEls = all('[data-reveal]');
+    revealEls.forEach(function (el) { el.classList.add('reveal'); });
+    // Stagger siblings inside the same parent (cards in a grid, steps, FAQ items).
+    var counters = new Map();
+    revealEls.forEach(function (el) {
+      var idx = counters.get(el.parentElement) || 0;
+      counters.set(el.parentElement, idx + 1);
+      el.style.setProperty('--reveal-delay', Math.min(idx * 90, 450) + 'ms');
+      el.dataset.revealDelay = String(Math.min(idx * 90, 450));
+    });
+    function show(el) {
+      el.classList.add('inview');
+      var delay = parseInt(el.dataset.revealDelay || '0', 10);
+      window.setTimeout(function () {
+        el.classList.remove('reveal', 'inview');
+        el.style.removeProperty('--reveal-delay');
+      }, 1000 + delay);
+    }
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) { show(entry.target); io.unobserve(entry.target); }
+        });
+      }, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
+      revealEls.forEach(function (el) { io.observe(el); });
+    } else {
+      revealEls.forEach(show);
+    }
+
+    var pxEls = all('[data-parallax]').map(function (el) {
+      return { el: el, img: el.querySelector('img'), speed: parseFloat(el.getAttribute('data-parallax')) || 0.06 };
+    });
+    var navEl = $('.nav');
+    var ticking = false;
+    function onScrollFrame() {
+      ticking = false;
+      var vh = window.innerHeight;
+      pxEls.forEach(function (item) {
+        if (!item.img) return;
+        var rect = item.el.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > vh) return;
+        var delta = (rect.top + rect.height / 2) - vh / 2;
+        var y = -delta * item.speed;
+        item.img.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0) scale(1.08)';
+      });
+      if (navEl) navEl.classList.toggle('scrolled', window.scrollY > 24);
+    }
+    function requestScrollFrame() {
+      if (!ticking) { ticking = true; window.requestAnimationFrame(onScrollFrame); }
+    }
+    window.addEventListener('scroll', requestScrollFrame, { passive: true });
+    onScrollFrame();
+  }
 })();
