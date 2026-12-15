@@ -113,6 +113,18 @@ def reschedule_key(channel: str, user_id: str) -> str:
     return f"channel_pending_reschedule:{(channel or '').lower()}:{user_id}"
 
 
+def _clear_pending_reschedule(path: str, channel: str, user_id: str) -> None:
+    db.set_meta(path, reschedule_key(channel, user_id), "")
+
+
+def _has_date_buttons(rows: list[list[Button]] | None) -> bool:
+    return any(
+        str(button.get("payload", "")).startswith("date|")
+        for row in (rows or [])
+        for button in row
+    )
+
+
 def _pending_key(channel: str, user_id: str) -> str:
     return f"channel_pending:{(channel or '').lower()}:{user_id}"
 
@@ -131,6 +143,7 @@ def handle(
 
     preset = parse_start_payload(action)
     if preset:
+        _clear_pending_reschedule(path, channel, user_id)
         preset_date, preset_time, preset_fmt = preset
         if not db.has_channel_consent(path, channel, user_id, config.CONSENT_VERSION):
             db.set_meta(
@@ -142,6 +155,7 @@ def handle(
         return [_confirm_reply(path, preset_date, preset_time, fmt=preset_fmt)]
 
     if lower in {"start", "/start", "menu", "/menu", "help", "/help"}:
+        _clear_pending_reschedule(path, channel, user_id)
         if lower in {"help", "/help"}:
             return [(HELP_TEXT, MENU_BUTTONS)]
         return [(_welcome(name), MENU_BUTTONS)]
@@ -180,16 +194,23 @@ def handle(
                 pending_parts = pending.split("|")
                 pending_fmt = pending_parts[2] if len(pending_parts) > 2 and pending_parts[2] in FORMAT_CODES else None
                 return [_confirm_reply(path, pending_parts[0], pending_parts[1], fmt=pending_fmt)]
-            return [("✅ Спасибо, согласие сохранено.\n\nВыберите дату консультации:", _dates_buttons(path))]
+            dates = _dates_buttons(path)
+            if not _has_date_buttons(dates):
+                return [("✅ Спасибо, согласие сохранено.\n\n😔 Свободных слотов пока нет. Попробуйте зайти позже.", MENU_BUTTONS)]
+            return [("✅ Спасибо, согласие сохранено.\n\nВыберите дату консультации:", dates)]
         return [(DECLINE_TEXT, MENU_BUTTONS)]
 
     # ---- everything below needs a current consent -------------------------
-    if _action_kind(lower) in {"book", "my", "date", "time", "confirm", "reschedule", "confirm_reschedule", "waitlist"}:
+    if _action_kind(lower) in {"book", "my", "date", "time", "fmt", "confirm", "reschedule", "confirm_reschedule", "waitlist"}:
         if not db.has_channel_consent(path, channel, user_id, config.CONSENT_VERSION):
             return [(CONSENT_TEXT, CONSENT_BUTTONS)]
 
     if lower == "book":
-        return [("📅 Выберите дату консультации:", _dates_buttons(path))]
+        _clear_pending_reschedule(path, channel, user_id)
+        dates = _dates_buttons(path)
+        if not _has_date_buttons(dates):
+            return [("😔 Свободных слотов пока нет. Попробуйте зайти позже.", MENU_BUTTONS)]
+        return [("📅 Выберите дату консультации:", dates)]
 
     if lower.startswith("date|"):
         date = lower.split("|", 1)[1]
@@ -202,7 +223,13 @@ def handle(
         pending_id = db.get_meta(path, reschedule_key(channel, user_id))
         if pending_id and str(pending_id).isdigit():
             return [_reschedule_confirm_reply(path, channel, user_id, int(pending_id), parts[1], parts[2])]
-        return [_confirm_reply(path, parts[1], parts[2])]
+        return [_format_reply(path, parts[1], parts[2])]
+
+    if lower.startswith("fmt|"):
+        parts = lower.split("|")
+        if len(parts) != 4 or parts[3] not in FORMAT_CODES:
+            return [("Некорректные данные. Начните заново: /start", MENU_BUTTONS)]
+        return [_confirm_reply(path, parts[1], parts[2], fmt=parts[3])]
 
     if lower.startswith("confirm_reschedule|"):
         parts = lower.split("|")
@@ -300,6 +327,26 @@ def _taken_reply(path: str, date: str, time: str) -> Reply:
         "заявку, и мы напишем, если слот освободится:",
         [[{"label": "🔔 Напомнить, если освободится", "payload": f"waitlist|{date}|{time}"}],
          *_dates_buttons(path)],
+    )
+
+
+def _format_reply(path: str, date: str, time: str) -> Reply:
+    """Ask for the session format (tariff) after a time was picked."""
+    if not _valid_date(date) or not _valid_time(time):
+        return ("Некорректные данные. Начните заново: /start", MENU_BUTTONS)
+    if time not in get_free_slots(path, date):
+        return _taken_reply(path, date, time)
+    rows = [
+        [{"label": FORMAT_LABELS[code], "payload": f"fmt|{date}|{time}|{code}"}]
+        for code in FORMAT_LABELS
+        if code in FORMAT_CODES
+    ]
+    rows.append([{"label": "⬅️ Выбрать другое время", "payload": f"date|{date}"}])
+    return (
+        "📋 Выберите формат консультации:\n\n"
+        f"📅 Дата: {format_date_label(date)}\n"
+        f"🕘 Время: {time}",
+        rows,
     )
 
 

@@ -71,6 +71,22 @@ def test_waitlist_due_only_when_slot_free(path):
     assert db.waitlist_due(path, "2000-01-01T00:00:00") == []
 
 
+def test_waitlist_due_today_slot_with_t_separator(path):
+    # Regression: scheduler passes now.isoformat() with a 'T' separator while
+    # rows store "date time" with a space; today's freed slot must still match.
+    now = config.now_local()
+    slot_dt = now + timedelta(hours=2)
+    date, time = slot_dt.date().isoformat(), slot_dt.strftime("%H:%M")
+    owner_id = db.create_channel_booking(path, "vk", "1", date, time, name="Owner")
+    assert owner_id
+    assert db.add_waitlist(path, "max", "55", "Ждун", date, time)
+    assert db.waitlist_due(path, now.isoformat(timespec="seconds")) == []
+
+    db.cancel_booking(path, owner_id)
+    due = db.waitlist_due(path, now.isoformat(timespec="seconds"))
+    assert [w["user_id"] for w in due] == ["55"]
+
+
 def test_outbound_queue_roundtrip_and_retry(path):
     mid = db.queue_channel_message(path, "telegram", "111", "Привет!")
     due = db.due_channel_messages(path, "telegram")

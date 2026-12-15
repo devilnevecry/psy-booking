@@ -168,6 +168,11 @@ def purge_telegram_pii(
                     """,
                     (stamp, booking_id),
                 )
+            for booking_id in purge_ids:
+                connection.execute(
+                    "UPDATE admin_events SET text = ? WHERE booking_id = ?",
+                    (f"Запись №{booking_id} · данные удалены", booking_id),
+                )
             for tg_id in delete_user_ids:
                 connection.execute("DELETE FROM users WHERE tg_id = ?", (tg_id,))
             for channel, user_id in delete_channel_users:

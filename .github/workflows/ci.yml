@@ -22,6 +22,10 @@ jobs:
       - name: Run bot tests
         working-directory: tg_psy
         run: python -m pytest -q
+      - name: Syntax-check site JavaScript
+        run: |
+          for f in site/js/*.js; do node --check "$f"; done
+          for f in tests/*.js; do [ -e "$f" ] || continue; node --check "$f"; done
 
   php-lint:
     name: PHP syntax (php -l)
@@ -80,6 +84,7 @@ jobs:
             'IP_HASH_SECRET=ci-smoke-secret' \
             'TELEGRAM_BOT_URL=https://t.me/example_test_bot' \
             'MAX_BOT_URL=https://max.ru/example_test_bot' \
+            'MAX_WEBHOOK_SECRET=ci-smoke-max-secret' \
             > /tmp/psy.env
       - name: Slots contract (PHP vs Python)
         run: |

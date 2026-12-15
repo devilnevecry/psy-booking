@@ -11,14 +11,17 @@ try {
         $v = (int)meta($key, '0');
         return $v ? $now - $v : null;
     };
-    send_json(isset($_GET['strict']) && (!$botOk || $tg > 300) ? 503 : 200, [
+    $schedAge = $age('hb_scheduler');
+    $spoolFailed = (int)db()->query("SELECT COUNT(*) FROM meta WHERE key LIKE 'spool_fail:%'")->fetchColumn();
+    $strictFail = !$botOk || $tg > 300 || $schedAge === null || $schedAge > 120 || $spoolFailed > 0;
+    send_json(isset($_GET['strict']) && $strictFail ? 503 : 200, [
         'db' => true, 'rev' => (int)meta('rev', '1'),
         'bot' => ['ok' => $botOk, 'loop_age_s' => $work, 'telegram_check_age_s' => $tg],
         'channels' => [
             'vk_age_s' => $age('hb_vk'),
             'max_age_s' => $age('hb_max'),
-            'scheduler_age_s' => $age('hb_scheduler'),
-            'max_spool_failed' => (int)db()->query("SELECT COUNT(*) FROM meta WHERE key LIKE 'spool_fail:%'")->fetchColumn(),
+            'scheduler_age_s' => $schedAge,
+            'max_spool_failed' => $spoolFailed,
         ],
         'outbox' => ['pending' => (int)$o['c'], 'oldest_age_s' => $o['m'] ? $now - (int)$o['m'] : 0]]);
 } catch (Throwable $e) { send_json(503, ['db' => false]); }

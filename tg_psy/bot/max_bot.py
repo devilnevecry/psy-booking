@@ -37,6 +37,7 @@ from bot import channel_flow, channels, config, db, redact
 logger = logging.getLogger(__name__)
 
 UPDATE_TYPES = ["message_created", "message_callback", "bot_started"]
+BOOK_PAYLOAD_RE = re.compile(r"book_\d{8}_\d{4}(?:_(?:diag|regular|extended))?")
 MAX_TEXT_LIMIT = 4000
 
 
@@ -159,7 +160,7 @@ async def process_update(session: aiohttp.ClientSession, update: dict[str, Any])
         if not user_id:
             return
         # A website deep link may ride along as a start payload in the update.
-        match = re.search(r"book_\d{8}_\d{4}", json.dumps(update, ensure_ascii=False)[:4000])
+        match = BOOK_PAYLOAD_RE.search(json.dumps(update, ensure_ascii=False)[:4000])
         action = f"/start {match.group(0)}" if match else "start"
         await _run_flow(session, user_id, _display_name(user), action)
 

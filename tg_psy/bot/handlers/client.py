@@ -138,6 +138,29 @@ def _dates_with_free_slots() -> list[tuple[str, str]]:
     return dates
 
 
+def _clear_pending_reschedule(tg_id: int) -> None:
+    db.set_meta(
+        DB_PATH,
+        channel_flow.reschedule_key("telegram", str(tg_id)),
+        "",
+    )
+
+
+async def _send_booking_ics(bot: Bot, user_id: int, booking_id: int) -> None:
+    """Best-effort .ics calendar file for a booking (a fresh UID after reschedule)."""
+    try:
+        full = db.get_booking_full(DB_PATH, booking_id) or {}
+        payload = ics.build_for_booking(full)
+        await bot.send_document(
+            user_id,
+            BufferedInputFile(payload, filename=f"consultation-{booking_id}.ics"),
+        )
+    except Exception as exc:  # noqa: BLE001 - calendar file is best-effort
+        logging.getLogger(__name__).warning(
+            "ICS send failed for booking %s: %s", booking_id, exc.__class__.__name__
+        )
+
+
 def _bookings_view(tg_id: int) -> tuple[str, InlineKeyboardMarkup]:
     bookings = db.get_user_bookings(DB_PATH, tg_id)
     if not bookings:
@@ -165,6 +188,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
     await state.clear()
     if message.from_user is not None:
         db.upsert_user(DB_PATH, message.from_user.id, message.from_user.full_name)
+        _clear_pending_reschedule(message.from_user.id)
 
     preset = _parse_start_payload(message.text)
     if preset and message.from_user is not None:
@@ -358,6 +382,8 @@ async def admin_access_denied(message: Message) -> None:
 @router.message(F.text == "Записаться")
 async def start_booking(message: Message, state: FSMContext) -> None:
     await state.clear()
+    if message.from_user is not None:
+        _clear_pending_reschedule(message.from_user.id)
     if not await _require_consent_message(message):
         return
     dates = _dates_with_free_slots()
@@ -476,10 +502,35 @@ async def choose_time(callback: CallbackQuery) -> None:
 
     await _edit_message(
         callback,
-        "Подтвердите запись:\n\n"
+        "📋 Выберите формат консультации:\n\n"
         f"📅 Дата: {format_date_label(date)}\n"
         f"🕘 Время: {time}",
-        keyboards.confirm_keyboard(date, time),
+        keyboards.format_keyboard(date, time),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("fmt|"))
+async def choose_format(callback: CallbackQuery) -> None:
+    if not await _require_consent_callback(callback):
+        return
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 4 or not _is_valid_date(parts[1]) or parts[3] not in channel_flow.FORMAT_LABELS:
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+
+    _, date, time, fmt = parts
+    if not is_slot_free(DB_PATH, date, time):
+        await callback.answer("Этот слот уже занят", show_alert=True)
+        return
+
+    await _edit_message(
+        callback,
+        "Подтвердите запись:\n\n"
+        f"📅 Дата: {format_date_label(date)}\n"
+        f"🕘 Время: {time}\n"
+        f"📋 Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}",
+        keyboards.confirm_keyboard(date, time, fmt),
     )
     await callback.answer()
 
@@ -530,17 +581,7 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
     )
     await callback.answer("Запись создана")
 
-    try:
-        full = db.get_booking_full(DB_PATH, booking_id) or {}
-        payload = ics.build_for_booking(full)
-        await bot.send_document(
-            user.id,
-            BufferedInputFile(payload, filename=f"consultation-{booking_id}.ics"),
-        )
-    except Exception as exc:  # noqa: BLE001 - calendar file is best-effort
-        logging.getLogger(__name__).warning(
-            "ICS send failed for booking %s: %s", booking_id, exc.__class__.__name__
-        )
+    await _send_booking_ics(bot, user.id, booking_id)
 
     await safe_send_many(
         bot,
@@ -627,6 +668,8 @@ async def confirm_reschedule(callback: CallbackQuery, bot: Bot) -> None:
     )
     await callback.answer("Запись перенесена")
 
+    await _send_booking_ics(bot, user.id, new_id)
+
     await safe_send_many(
         bot,
         ADMIN_IDS,
@@ -643,7 +686,45 @@ async def confirm_reschedule(callback: CallbackQuery, bot: Bot) -> None:
 
 
 @router.callback_query(F.data.startswith("cancel|"))
-async def cancel_my_booking(callback: CallbackQuery, bot: Bot) -> None:
+async def cancel_my_booking(callback: CallbackQuery) -> None:
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 2 or not parts[1].isdigit():
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+
+    booking_id = int(parts[1])
+    booking = db.get_booking(DB_PATH, booking_id)
+    if booking is None:
+        await callback.answer("Запись не найдена", show_alert=True)
+        return
+    if booking["tg_id"] != callback.from_user.id:
+        await callback.answer("Нет доступа к этой записи", show_alert=True)
+        return
+    if booking["status"] != "active":
+        await callback.answer("Запись уже отменена", show_alert=True)
+        return
+
+    await _edit_message(
+        callback,
+        "Отменить запись?\n\n"
+        f"📅 Дата: {format_date_label(booking['date'])}\n"
+        f"🕘 Время: {booking['time']}",
+        keyboards.cancel_confirm_keyboard(booking_id),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "my_bookings")
+async def show_my_bookings_callback(callback: CallbackQuery) -> None:
+    if callback.from_user is None:
+        return
+    text, reply_markup = _bookings_view(callback.from_user.id)
+    await _edit_message(callback, text, reply_markup)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("cancel_yes|"))
+async def confirm_cancel_my_booking(callback: CallbackQuery, bot: Bot) -> None:
     parts = callback.data.split("|") if callback.data else []
     if len(parts) != 2 or not parts[1].isdigit():
         await callback.answer("Некорректные данные", show_alert=True)
@@ -689,9 +770,21 @@ async def cancel_my_booking(callback: CallbackQuery, bot: Bot) -> None:
 
 @router.callback_query(F.data == "menu|main")
 async def back_to_menu(callback: CallbackQuery) -> None:
+    if callback.from_user is not None:
+        _clear_pending_reschedule(callback.from_user.id)
     await _edit_message(
         callback,
         "Главное меню открыто. Используйте кнопки ниже.",
         InlineKeyboardMarkup(inline_keyboard=[]),
     )
     await callback.answer()
+
+
+# Registered last: free-form text that matched nothing above gets the menu
+# instead of silence. Admin-router texts are handled before this router.
+@router.message(F.text)
+async def catch_all_text(message: Message) -> None:
+    await message.answer(
+        "Не поняла команду. Используйте кнопки ниже.",
+        reply_markup=keyboards.main_menu_keyboard(),
+    )

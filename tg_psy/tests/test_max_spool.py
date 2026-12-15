@@ -63,3 +63,22 @@ def test_prune_max_seen_removes_only_old_markers(path):
     assert db.get_meta(path, "max_seen:fresh") == str(now - 3600)
     assert db.get_meta(path, "max_seen:junk") == "not-a-number"
     assert db.get_meta(path, "unrelated") == str(now - 30 * 86400)
+
+
+def test_book_payload_regex_captures_format_suffix():
+    import json
+
+    update = {"start_payload": "book_20261220_1000_extended"}
+    match = max_bot.BOOK_PAYLOAD_RE.search(json.dumps(update))
+    assert match is not None
+    assert match.group(0) == "book_20261220_1000_extended"
+
+    update = {"start_payload": "book_20261220_1000"}
+    match = max_bot.BOOK_PAYLOAD_RE.search(json.dumps(update))
+    assert match is not None
+    assert match.group(0) == "book_20261220_1000"
+
+    update = {"start_payload": "book_20261220_1000_other"}
+    match = max_bot.BOOK_PAYLOAD_RE.search(json.dumps(update))
+    assert match is not None
+    assert match.group(0) == "book_20261220_1000"

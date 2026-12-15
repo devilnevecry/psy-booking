@@ -11,6 +11,7 @@ booked slot. No personal data is expected in any response.
 
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -24,6 +25,24 @@ def get(path: str) -> tuple[int, dict]:
             return resp.status, json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         return exc.code, json.loads(exc.read().decode("utf-8"))
+
+
+def post(path: str, payload: dict | None = None) -> tuple[int, dict]:
+    data = json.dumps(payload or {}).encode("utf-8")
+    req = urllib.request.Request(
+        BASE + path, data=data, method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8")
+            return resp.status, json.loads(body) if body else {}
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        try:
+            return exc.code, json.loads(body) if body else {}
+        except ValueError:
+            return exc.code, {}
 
 
 def main() -> int:
@@ -52,6 +71,11 @@ def main() -> int:
 
     status, avail = get("/api/availability.php")
     check("availability 200", status == 200, f"(got {status})")
+    check(
+        "availability serverTime offset",
+        bool(re.search(r"([+-]\d{2}:\d{2}|Z)$", avail.get("serverTime") or "")),
+        f"({avail.get('serverTime')!r})",
+    )
     seeded = None
     for date, slots in (avail.get("days") or {}).items():
         by_time = {s.get("t"): s.get("free") for s in slots}
@@ -65,6 +89,12 @@ def main() -> int:
         date, by_time = seeded
         check("seeded 10:00 free", by_time.get("10:00") is True, f"({date})")
         check("seeded 11:00 booked", by_time.get("11:00") is False, f"({date})")
+
+    status, _book = post("/api/book.php", {})
+    check("book POST returns 410", status == 410, f"(got {status})")
+
+    status, _hook = post("/api/max_webhook.php", {"update_type": "ping"})
+    check("max_webhook POST without secret returns 403", status == 403, f"(got {status})")
 
     if failures:
         print(f"{len(failures)} smoke check(s) failed")

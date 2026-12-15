@@ -557,6 +557,15 @@ def get_booking_ids_for_user(path: str, tg_id: int) -> list[int]:
         connection.close()
 
 
+def _neutralise_admin_events(connection: sqlite3.Connection, booking_ids: list[int]) -> None:
+    """Replace admin-event texts of erased bookings with a neutral placeholder."""
+    for booking_id in booking_ids:
+        connection.execute(
+            "UPDATE admin_events SET text = ? WHERE booking_id = ?",
+            (f"Запись №{booking_id} · данные удалены", booking_id),
+        )
+
+
 def erase_booking_pii(path: str, booking_id: int, now: datetime | None = None) -> dict[str, Any] | None:
     """Erase personal fields of one booking and cancel it if still active.
 
@@ -585,6 +594,7 @@ def erase_booking_pii(path: str, booking_id: int, now: datetime | None = None) -
                 """,
                 (stamp, booking_id),
             )
+            _neutralise_admin_events(connection, [booking_id])
         return dict(row)
     finally:
         connection.close()
@@ -622,6 +632,7 @@ def delete_telegram_user(path: str, tg_id: int, now: datetime | None = None) -> 
                 """,
                 (stamp, tg_id),
             )
+            _neutralise_admin_events(connection, booking_ids)
             connection.execute("DELETE FROM users WHERE tg_id = ?", (tg_id,))
         return booking_ids
     finally:
@@ -1245,6 +1256,12 @@ def delete_channel_user_data(
                 (channel, str(user_id)),
             ).fetchall()
             booking_ids = [int(row["id"]) for row in rows]
+            all_rows = connection.execute(
+                "SELECT id FROM bookings WHERE channel = ? AND channel_user_id = ? "
+                "ORDER BY id",
+                (channel, str(user_id)),
+            ).fetchall()
+            all_booking_ids = [int(row["id"]) for row in all_rows]
             connection.execute(
                 "UPDATE bookings SET status = 'cancelled', client_name = NULL, "
                 "client_surname = NULL, phone = NULL, social = NULL, "
@@ -1260,11 +1277,11 @@ def delete_channel_user_data(
                 "WHERE channel = ? AND channel_user_id = ?",
                 (stamp, channel, str(user_id)),
             )
-            for booking_id in booking_ids:
-                connection.execute(
-                    "UPDATE admin_events SET text = ? WHERE booking_id = ?",
-                    (f"Запись №{booking_id} · данные удалены", booking_id),
-                )
+            _neutralise_admin_events(connection, all_booking_ids)
+            connection.execute(
+                "DELETE FROM waitlist WHERE channel = ? AND user_id = ?",
+                (channel, str(user_id)),
+            )
             connection.execute(
                 "DELETE FROM channel_users WHERE channel = ? AND user_id = ?",
                 (channel, str(user_id)),
@@ -1426,6 +1443,11 @@ def add_waitlist(
 
 def waitlist_due(path: str, now_iso: str) -> list[dict[str, Any]]:
     """Waiters whose slot is in the future and currently free."""
+
+    def _norm(value: str) -> str:
+        return datetime.fromisoformat(value).strftime("%Y-%m-%d %H:%M:%S")
+
+    now_iso = _norm(now_iso)
     connection = _connect(path)
     try:
         rows = connection.execute(

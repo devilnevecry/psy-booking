@@ -36,6 +36,33 @@ def times_keyboard(date: str, times: Sequence[str]) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def format_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
+    from bot.channel_flow import FORMAT_LABELS
+
+    builder = InlineKeyboardBuilder()
+    for code, label in FORMAT_LABELS.items():
+        builder.button(text=label, callback_data=f"fmt|{date}|{time}|{code}")
+    builder.button(text="⬅️ Назад", callback_data=f"back|times|{date}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def cancel_confirm_keyboard(booking_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="✅ Да, отменить", callback_data=f"cancel_yes|{booking_id}")
+    builder.button(text="⬅️ Оставить запись", callback_data="my_bookings")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def admin_cancel_confirm_keyboard(booking_id: int, date: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="✅ Да, отменить", callback_data=f"admin_cancel_yes|{booking_id}")
+    builder.button(text="⬅️ Назад", callback_data=f"sadate|{date}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
 def confirm_keyboard(date: str, time: str, fmt: str | None = None) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     payload = f"confirm|{date}|{time}" + (f"|{fmt}" if fmt else "")

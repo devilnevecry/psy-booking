@@ -44,6 +44,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a waitlist for taken slots with notifications via a shared outbound
   queue, 24-hour reminders, and Telegram `.ics` calendar files.
   Bot test suite: 153 tests.
+- Audit-fix pass: waitlist today-slot separator bug (scheduler `T` vs DB space
+  in `waitlist_due`), stale pending-reschedule cleared on start/book/menu,
+  two-step cancellation (Telegram client + admin), in-bot format/tariff choice
+  after time selection (channel flow + Telegram, preserved on reschedule),
+  `.ics` after Telegram reschedule, privacy completion (waitlist rows deleted
+  on channel erase; admin-event texts neutralised on all erase/purge paths),
+  site timezone fixes (`serverTime` offset, local-time labels in hero/selected
+  info), poll render signature guard with focus restore, dead-end messages for
+  empty schedules + Telegram catch-all, stricter `health.php` strict mode,
+  MAX deep-link format suffix, format-chip dismiss button, CI `node --check`
+  plus extra PHP smoke asserts. Bot test suite: 166 tests.
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 

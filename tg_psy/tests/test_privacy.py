@@ -248,6 +248,56 @@ def test_erase_raises_on_database_error(tmp_path):
         privacy.erase_target(str(tmp_path / "missing" / "x.db"), "id:1", now=NOW)
 
 
+def test_delete_channel_user_data_removes_waitlist_and_neutralises_events(path):
+    active_id = db.create_channel_booking(
+        path, "max", "55", DATE, "10:00", name="Секретное Имя",
+        consent_version="v1",
+    )
+    old_id = db.create_channel_booking(
+        path, "max", "55", DATE, "11:00", name="Секретное Имя",
+        consent_version="v1",
+    )
+    assert active_id and old_id
+    db.cancel_booking(path, int(old_id))
+    db.add_waitlist(path, "max", "55", "Секретное Имя", DATE, "12:00")
+    db.add_admin_event(path, "new_booking", "Клиент Секретное Имя", booking_id=int(active_id))
+    db.add_admin_event(path, "new_booking", "Клиент Секретное Имя", booking_id=int(old_id))
+
+    cancelled = db.delete_channel_user_data(path, "max", "55", now=NOW)
+
+    assert cancelled == [int(active_id)]
+    assert _raw(path, "SELECT COUNT(*) FROM waitlist WHERE channel='max' AND user_id='55'")[0][0] == 0
+    texts = [row[0] for row in _raw(path, "SELECT text FROM admin_events ORDER BY id")]
+    assert texts and all("данные удалены" in text for text in texts)
+    assert all("Секретное" not in text for text in texts)
+    assert db.get_channel_user(path, "max", "55") is None
+
+
+def test_delete_telegram_user_neutralises_admin_events(path):
+    db.upsert_user(path, 42, "Секретное Имя")
+    booking_id = db.create_booking(path, 42, DATE, "10:00")
+    assert booking_id
+    db.add_admin_event(path, "new_booking", "Клиент Секретное Имя", booking_id=int(booking_id))
+
+    db.delete_telegram_user(path, 42, now=NOW)
+
+    texts = [row[0] for row in _raw(path, "SELECT text FROM admin_events ORDER BY id")]
+    assert texts == [f"Запись №{booking_id} · данные удалены"]
+
+
+def test_purge_neutralises_admin_events(path):
+    db.upsert_user(path, 1, "Секретное Имя")
+    booking_id = db.create_booking(path, 1, "2029-01-01", "10:00")
+    assert booking_id
+    db.add_admin_event(path, "new_booking", "Клиент Секретное Имя", booking_id=int(booking_id))
+
+    result = privacy.purge_telegram_pii(path, 30, now=NOW)
+
+    assert result["bookings"] == 1
+    texts = [row[0] for row in _raw(path, "SELECT text FROM admin_events ORDER BY id")]
+    assert texts == [f"Запись №{booking_id} · данные удалены"]
+
+
 def test_delete_telegram_user_cancels_active_and_keeps_slot_history(path):
     db.upsert_user(path, 42, "Client")
     db.create_booking(path, 42, DATE, "10:00")
@@ -351,3 +401,51 @@ def test_force_cleanup_after_user_request(path):
     bot = FakeBot()
     stats = asyncio.run(privacy.cleanup_due_messages(bot, path, 30, now=NOW))
     assert stats["deleted"] == 1
+
+
+# ------------------------------------------------- two-step cancel keyboards
+def _callback_data(markup) -> list[str]:
+    return [
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+        if button.callback_data
+    ]
+
+
+def test_two_step_cancel_keyboards_payloads():
+    from bot import keyboards
+
+    client = keyboards.client_bookings_keyboard(
+        [{"id": 5, "date": DATE, "time": "10:00", "status": "active"}]
+    )
+    assert "cancel|5" in _callback_data(client)
+    assert "cancel_yes|5" in _callback_data(keyboards.cancel_confirm_keyboard(5))
+
+    schedule = keyboards.schedule_keyboard(
+        DATE, [{"id": 7, "time": "10:00", "name": "Тест"}]
+    )
+    assert "admin_cancel|7" in _callback_data(schedule)
+    assert "admin_cancel_yes|7" in _callback_data(
+        keyboards.admin_cancel_confirm_keyboard(7, DATE)
+    )
+
+
+def test_format_keyboard_offers_all_tariffs():
+    from bot import keyboards
+
+    data = _callback_data(keyboards.format_keyboard(DATE, "10:00"))
+    assert f"fmt|{DATE}|10:00|diag" in data
+    assert f"fmt|{DATE}|10:00|regular" in data
+    assert f"fmt|{DATE}|10:00|extended" in data
+
+
+def test_clear_pending_reschedule_helper(path, monkeypatch):
+    from bot import channel_flow
+    from bot.handlers import client as client_handlers
+
+    monkeypatch.setattr(client_handlers, "DB_PATH", path)
+    key = channel_flow.reschedule_key("telegram", "42")
+    db.set_meta(path, key, "9")
+    client_handlers._clear_pending_reschedule(42)
+    assert db.get_meta(path, key) == ""

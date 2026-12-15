@@ -386,7 +386,35 @@ async def show_schedule_for_date(callback: CallbackQuery) -> None:
 
 
 @router.callback_query(F.data.startswith("admin_cancel|"))
-async def admin_cancel_booking(callback: CallbackQuery, bot: Bot) -> None:
+async def admin_cancel_booking(callback: CallbackQuery) -> None:
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 2 or not parts[1].isdigit():
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+
+    booking_id = int(parts[1])
+    booking = db.get_booking(DB_PATH, booking_id)
+    if booking is None:
+        await callback.answer("Запись не найдена", show_alert=True)
+        return
+    if booking["status"] != "active":
+        await callback.answer("Запись уже отменена", show_alert=True)
+        return
+
+    await _edit_message(
+        callback,
+        "Отменить запись?\n\n"
+        f"📅 Дата: {format_date_label(booking['date'])} ({booking['date']})\n"
+        f"🕘 Время: {booking['time']}\n"
+        f"Клиент: {client_label(booking)}",
+        keyboards.admin_cancel_confirm_keyboard(booking_id, booking["date"]),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admin_cancel_yes|"))
+async def confirm_admin_cancel_booking(callback: CallbackQuery, bot: Bot) -> None:
     parts = callback.data.split("|") if callback.data else []
     if len(parts) != 2 or not parts[1].isdigit():
         await callback.answer("Некорректные данные", show_alert=True)

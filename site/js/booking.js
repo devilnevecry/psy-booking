@@ -13,7 +13,7 @@
     nextSlot: $('nextSlot'), formatChip: $('formatChip')
   };
   var S = { days: null, rev: 0, today: null, seq: 0, applied: 0, inflight: 0, fails: 0, lastOk: 0, view: null,
-            sel: null, inView: false, timer: null, links: null, linksFailed: false, format: null, tzOffset: '+03:00' };
+            sel: null, inView: false, timer: null, links: null, linksFailed: false, format: null, tzOffset: '+03:00', renderSig: null };
 
   function lang() { return window.SITE_LANG === 'en' ? 'en' : 'ru'; }
   function T(key, vars) {
@@ -123,20 +123,40 @@
 
   // ---------------------------------------------------------------- rendering
   function showNotice(msg) { el.err.hidden = !msg; el.err.textContent = msg || ''; }
+  function captureFocus() {
+    var a = document.activeElement;
+    if (!a || !a.dataset) return null;
+    if (a.dataset.time && a.dataset.date) return { kind: 'slot', date: a.dataset.date, time: a.dataset.time };
+    if (a.dataset.date) return { kind: 'day', date: a.dataset.date };
+    return null;
+  }
+  function restoreFocus(f) {
+    if (!f) return;
+    var node = null;
+    if (f.kind === 'slot') node = el.slots.querySelector('button[data-date="' + f.date + '"][data-time="' + f.time + '"]');
+    else node = el.cal.querySelector('button[data-date="' + f.date + '"]');
+    if (node && !node.disabled) node.focus();
+  }
   function render() {
     var st = staleness();
     el.banner.hidden = st === 'ok';
     el.banner.className = 'banner' + (st === 'hard' ? ' banner-hard' : '');
     el.banner.textContent = st === 'loading' ? T('loading') : st === 'soft' ? T('stale') : st === 'hard' ? T('staleHard') : '';
     if (st === 'loading' && !S.days) { el.cal.textContent = ''; }
+    if (!S.days || !S.view) return;
+    var sig = JSON.stringify([S.rev, lang(), st, S.view.y, S.view.m, S.view.date || '', S.sel, S.format, S.linksFailed, S.links ? S.links.telegram + '|' + S.links.vk + '|' + S.links.max : '']);
+    if (sig === S.renderSig) return;
+    S.renderSig = sig;
+    var focusKey = captureFocus();
     el.daysHead.textContent = '';
     T('days').forEach(function (d) { var s = document.createElement('span'); s.className = 'dow'; s.textContent = d; el.daysHead.appendChild(s); });
-    if (!S.days || !S.view) return;
     var y = S.view.y, m = S.view.m, first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
     el.month.textContent = T('months')[m] + ' ' + y;
     var cur = S.today ? { y: +S.today.slice(0, 4), m: +S.today.slice(5, 7) - 1 } : { y: y, m: m };
     el.prev.disabled = (y === cur.y && m === cur.m) || (y < cur.y);
-    el.next.disabled = (y * 12 + m) >= (cur.y * 12 + cur.m + 2);
+    var maxIdx = -1;
+    Object.keys(S.days).forEach(function (k) { var idx = (+k.slice(0, 4)) * 12 + (+k.slice(5, 7) - 1); if (idx > maxIdx) maxIdx = idx; });
+    el.next.disabled = maxIdx < 0 || (y * 12 + m) >= maxIdx;
     el.cal.textContent = '';
     for (var i = 0; i < lead; i++) el.cal.appendChild(document.createElement('span'));
     for (var d = 1; d <= n; d++) {
@@ -148,6 +168,7 @@
       el.cal.appendChild(b);
     }
     renderSlots(st);
+    restoreFocus(focusKey);
   }
   var animatedSlotsFor = null;
   function localTimeLabel(dateKey, time) {
@@ -166,7 +187,8 @@
       var list = S.days[dates[i]] || [];
       for (var j = 0; j < list.length; j++) {
         if (list[j].free) {
-          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t });
+          var loc = localTimeLabel(dates[i], list[j].t);
+          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t + (loc ? ' · ' + loc : '') });
           node.hidden = false;
           return;
         }
@@ -178,7 +200,7 @@
     var node = el.formatChip;
     if (!node) return;
     if (!S.format) { node.hidden = true; return; }
-    node.textContent = T('format_selected', { format: T('fmt_' + S.format) });
+    node.textContent = T('format_selected', { format: T('fmt_' + S.format) }) + ' ✕';
     node.hidden = false;
   }
   function renderSlots(st) {
@@ -216,7 +238,8 @@
   function renderPicker(st) {
     el.pick.hidden = !S.sel;
     if (!S.sel) return;
-    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time });
+    var selLoc = localTimeLabel(S.sel.date, S.sel.time);
+    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time + (selLoc ? ' · ' + selLoc : '') });
 
     var urls = { telegram: channelUrl('telegram'), vk: channelUrl('vk'), max: channelUrl('max') };
     var map = { telegram: el.tg, vk: el.vk, max: el.max };
@@ -263,6 +286,7 @@
   document.querySelectorAll('[data-format]').forEach(function (a) {
     a.addEventListener('click', function () { S.format = a.dataset.format; updateFormatChip(); });
   });
+  if (el.formatChip) el.formatChip.addEventListener('click', function () { S.format = null; updateFormatChip(); render(); });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (en) {
       var was = S.inView; S.inView = en[0].isIntersecting; if (S.inView && !was) refreshNow('enter');

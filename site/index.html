@@ -130,7 +130,7 @@
         <a class="btn btn-primary" href="#booking" data-i18n="hero_cta">Записаться на консультацию</a>
         <a class="btn btn-glass" href="#about" data-i18n="hero_more">Познакомиться</a>
       </div>
-      <p id="nextSlot" class="next-slot" hidden></p>
+      <a id="nextSlot" class="next-slot" href="#booking" hidden></a>
     </div>
     <figure class="portrait blob-a">
       <picture><source srcset="images/julia-1.webp" type="image/webp"><img src="images/julia-1.jpg" width="680" height="1362" alt="Юлия Турбасова" data-i18n-alt="hero_img_alt"></picture>
@@ -252,12 +252,12 @@
     <p class="sub on-dark" data-reveal data-i18n="booking_subtitle">Выберите свободные дату и время, затем подтвердите запись в удобном боте: Telegram, VK или MAX.</p>
     <div class="glass glass-dark panel" data-reveal>
       <div id="syncBanner" class="banner" role="status" hidden></div>
-      <p id="formatChip" class="format-chip" hidden></p>
+      <button type="button" id="formatChip" class="format-chip" hidden></button>
       <div class="booking-grid">
-        <div class="cal" aria-live="polite">
+        <div class="cal">
           <div class="cal-head"><button class="icon-btn" id="prevMonth" aria-label="Предыдущий месяц" data-i18n-aria="cal_prev">‹</button><strong id="monthLabel"></strong><button class="icon-btn" id="nextMonth" aria-label="Следующий месяц" data-i18n-aria="cal_next">›</button></div>
-          <div class="cal-grid" id="calDays" role="grid"></div>
-          <div id="calendar" class="cal-grid" role="grid"></div>
+          <div class="cal-grid" id="calDays"></div>
+          <div id="calendar" class="cal-grid"></div>
         </div>
         <div>
           <p id="slotsTitle" class="slots-title" data-i18n="booking_select_date">Выберите дату, чтобы увидеть доступное время</p>
@@ -271,9 +271,9 @@
               <a id="botMax" class="btn btn-glass-light" target="_blank" rel="noopener noreferrer" data-i18n="bot_max" hidden>Записаться через MAX</a>
             </div>
             <p class="hint" data-i18n="bot_privacy">Согласие на обработку персональных данных вы дадите в боте перед подтверждением записи.</p>
-            <p id="formError" class="error" role="alert" hidden></p>
             <p class="hint"><span data-i18n="privacy_pre">Подробнее —</span> <a href="docs/privacy.html" target="_blank" rel="noopener" data-i18n="footer_privacy">Политика обработки персональных данных</a></p>
           </div>
+          <p id="formError" class="error" role="alert" hidden></p>
         </div>
       </div>
     </div>
