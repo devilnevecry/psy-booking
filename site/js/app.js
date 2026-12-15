@@ -238,7 +238,10 @@
   function updateSpy() {
     var line = window.scrollY + window.innerHeight * 0.4;
     var current = null;
-    spySections.forEach(function (s) { if (s.offsetTop <= line) current = s.id; });
+    var best = -1;
+    spySections.forEach(function (s) {
+      if (s.offsetTop <= line && s.offsetTop >= best) { best = s.offsetTop; current = s.id; }
+    });
     setActiveSection(current);
   }
   if (spySections.length) {
