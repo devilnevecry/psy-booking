@@ -110,7 +110,7 @@
         entries.forEach(function (entry) {
           if (entry.isIntersecting) { show(entry.target); io.unobserve(entry.target); }
         });
-      }, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
+      }, { threshold: 0.15, rootMargin: '0px 0px 15% 0px' });
       revealEls.forEach(function (el) { io.observe(el); });
     } else {
       revealEls.forEach(show);
@@ -133,6 +133,11 @@
         item.img.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0) scale(1.08)';
       });
       if (navEl) navEl.classList.toggle('scrolled', window.scrollY > 24);
+      // Fast scrolls/jumps can skip a section entirely: anything already
+      // above the viewport must be visible, not stuck at opacity 0.
+      revealEls.forEach(function (el) {
+        if (!el.classList.contains('inview') && el.getBoundingClientRect().bottom < 0) show(el);
+      });
     }
     function requestScrollFrame() {
       if (!ticking) { ticking = true; window.requestAnimationFrame(onScrollFrame); }
