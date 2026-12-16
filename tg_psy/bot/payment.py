@@ -13,7 +13,11 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import re
+import subprocess
+import sys
+import tempfile
 from typing import Any
 
 from bot import config, db
@@ -52,24 +56,39 @@ def final_instructions(fmt: str | None) -> str:
     )
 
 
-_RAPID_ENGINE: Any = None
+_OCR_SCRIPT = """
+import sys
 
+import cv2
 
-def _rapid_engine_get() -> Any:
-    global _RAPID_ENGINE
-    if _RAPID_ENGINE is None:
-        from rapidocr_onnxruntime import RapidOCR
+try:
+    cv2.setNumThreads(1)
+except Exception:
+    pass
+img = cv2.imread(sys.argv[1])
+if img is None:
+    raise SystemExit(2)
+h, w = img.shape[:2]
+scale = min(1.0, 1600 / max(h, w))
+if scale < 1.0:
+    img = cv2.resize(img, (int(w * scale), int(h * scale)))
+from rapidocr_onnxruntime import RapidOCR
 
-        _RAPID_ENGINE = RapidOCR()
-    return _RAPID_ENGINE
+result, _elapsed = RapidOCR()(img)
+if result:
+    print("\\n".join(str(item[1]) for item in result))
+"""
 
 
 def ocr_extract(image_bytes: bytes) -> str | None:
     """Best-effort OCR of a payment screenshot; ``None`` when unavailable.
 
     Tries tesseract (needs the system binary + pytesseract/PIL), then
-    RapidOCR (onnxruntime, bundled models, CPU-only). When neither works
-    the administrator decides by looking at the forwarded image itself.
+    RapidOCR in a SUBPROCESS (30 s timeout, single-threaded BLAS, image
+    downscaled to 1600 px): OCR libraries can abort the whole process on
+    memory pressure (observed OpenBLAS OOM on a phone screenshot), and the
+    bot must survive that. When OCR is unavailable the administrator
+    decides by looking at the forwarded image itself.
     """
     try:
         import pytesseract  # type: ignore[import-not-found]
@@ -81,20 +100,34 @@ def ocr_extract(image_bytes: bytes) -> str | None:
             return text
     except Exception:  # noqa: BLE001 - fall through to RapidOCR
         pass
+    tmp_path = None
     try:
-        import cv2  # type: ignore[import-not-found]
-        import numpy as np  # type: ignore[import-not-found]
-
-        array = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
-        if array is None:
-            return None
-        result, _elapsed = _rapid_engine_get()(array)
-        if result:
-            text = "\n".join(str(item[1]) for item in result).strip()
-            return text or None
-    except Exception:  # noqa: BLE001 - OCR is optional
+        with tempfile.NamedTemporaryFile(suffix=".img", delete=False) as tmp:
+            tmp.write(image_bytes)
+            tmp_path = tmp.name
+        env = dict(
+            os.environ,
+            OMP_NUM_THREADS="1",
+            OPENBLAS_NUM_THREADS="1",
+            MKL_NUM_THREADS="1",
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", _OCR_SCRIPT, tmp_path],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=env,
+        )
+        text = (proc.stdout or "").strip()
+        return text or None
+    except Exception:  # noqa: BLE001 - OCR is optional (timeout, crash, missing deps)
         return None
-    return None
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 def amount_found(text: str | None, expected: int) -> bool | None:

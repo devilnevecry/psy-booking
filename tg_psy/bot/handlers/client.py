@@ -825,9 +825,20 @@ async def payment_photo(message: Message, bot: Bot) -> None:
         await message.answer("Не удалось загрузить скриншот. Попробуйте отправить ещё раз.")
         return
 
-    result = payment.submit_payment_proof(
-        DB_PATH, "telegram", str(user.id), image_bytes, file_id=file_id
-    )
+    # Acknowledge immediately: OCR/submit can be slow, silence is the worst UX.
+    await message.answer("Скриншот получен, проверяю оплату…")
+    try:
+        result = payment.submit_payment_proof(
+            DB_PATH, "telegram", str(user.id), image_bytes, file_id=file_id
+        )
+    except Exception as exc:  # noqa: BLE001 - never leave the client in silence
+        logging.getLogger(__name__).warning(
+            "payment submit failed: %s", exc.__class__.__name__
+        )
+        await message.answer(
+            "Не удалось обработать скриншот. Попробуйте отправить ещё раз."
+        )
+        return
     if result["status"] == "duplicate":
         await message.answer(
             "Этот скриншот уже был получен. Дождитесь подтверждения оплаты администратором."
@@ -838,8 +849,6 @@ async def payment_photo(message: Message, bot: Bot) -> None:
             "Сейчас нет записи, ожидающей оплаты. Скриншот можно будет отправить после записи."
         )
         return
-
-    await message.answer("Скриншот получен, проверяю оплату… Спасибо!")
     booking = db.get_booking_full(DB_PATH, int(result["booking_id"])) or {}
     stage_label = "Предоплата" if result["stage"] == "prepay" else "Остаток оплаты"
     ocr_text = {True: "сумма найдена", False: "сумма не найдена", None: "OCR недоступен"}[
