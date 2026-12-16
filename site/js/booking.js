@@ -182,7 +182,7 @@
       for (var j = 0; j < list.length; j++) {
         if (list[j].free) {
           var loc = localTimeLabel(dates[i], list[j].t);
-          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t + (loc ? ' · ' + loc : '') });
+          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t + (loc ? ' (' + T('your_time', { time: loc }) + ')' : '') });
           node.hidden = false;
           return;
         }
@@ -221,6 +221,7 @@
             tz.className = 'slot-tz';
             tz.textContent = '· ' + locLabel;
             b.appendChild(tz);
+            b.title = s.t + ' · ' + T('your_time', { time: locLabel });
           }
         }
         el.slots.appendChild(b);
@@ -233,7 +234,7 @@
     el.pick.hidden = !S.sel;
     if (!S.sel) return;
     var selLoc = localTimeLabel(S.sel.date, S.sel.time);
-    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time + (selLoc ? ' · ' + selLoc : '') });
+    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time + (selLoc ? ' (' + T('your_time', { time: selLoc }) + ')' : '') });
 
     var urls = { telegram: channelUrl('telegram') };
     var map = { telegram: el.tg };
