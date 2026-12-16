@@ -7,9 +7,15 @@ from datetime import datetime
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    BufferedInputFile,
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 
-from bot import channel_flow, config, db, ics, keyboards, privacy
+from bot import channel_flow, config, db, ics, keyboards, payment, privacy
 from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, CONSENT_VERSION, DAYS_AHEAD, DB_PATH
 from bot.handlers import safe_send, safe_send_many, user_link
 from bot.slots import format_date_label, get_free_slots, is_slot_free, upcoming_dates
@@ -558,7 +564,15 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         return
 
     db.upsert_user(DB_PATH, user.id, user.full_name)
-    booking_id = db.create_booking(DB_PATH, user.id, date, time, format=fmt)
+    booking_id = db.create_booking(
+        DB_PATH,
+        user.id,
+        date,
+        time,
+        format=fmt,
+        payment_state="awaiting_prepay",
+        payment_prepay_amount=payment.prepay_amount(fmt),
+    )
     if booking_id is None:
         await callback.answer("Этот слот уже занят", show_alert=True)
         await _edit_message(
@@ -576,6 +590,7 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         f"📅 Дата: {label}\n"
         f"🕘 Время: {time}\n"
         f"{fmt_line}\n"
+        f"{payment.payment_instructions(fmt)}\n\n"
         "Если планы изменятся, перенесите или отмените запись в разделе «Мои записи».",
         InlineKeyboardMarkup(inline_keyboard=[]),
     )
@@ -593,6 +608,7 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         f"Дата: {label} ({date})\n"
         f"Время: {time}\n"
         + (f"Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt else "")
+        + f"Предоплата: ожидается ({payment.prepay_amount(fmt)} ₽)\n"
         + f"Запись №{booking_id}",
         parse_mode="HTML",
         booking_id=booking_id,
@@ -714,6 +730,33 @@ async def cancel_my_booking(callback: CallbackQuery) -> None:
     await callback.answer()
 
 
+@router.callback_query(F.data.startswith("link|"))
+async def booking_meeting_link(callback: CallbackQuery) -> None:
+    if callback.from_user is None:
+        return
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 2 or not parts[1].isdigit():
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+    booking = db.get_booking_full(DB_PATH, int(parts[1]))
+    if (
+        not booking
+        or booking.get("channel") != "telegram"
+        or str(booking.get("tg_id")) != str(callback.from_user.id)
+        or booking["status"] != "active"
+        or not booking.get("meeting_url")
+    ):
+        await callback.answer("Ссылка пока недоступна", show_alert=True)
+        return
+    url = str(booking["meeting_url"])
+    markup = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="🔗 Открыть встречу", url=url)]]
+    )
+    if callback.message is not None:
+        await callback.message.answer(f"🔗 Ссылка на встречу: {url}", reply_markup=markup)
+    await callback.answer()
+
+
 @router.callback_query(F.data == "my_bookings")
 async def show_my_bookings_callback(callback: CallbackQuery) -> None:
     if callback.from_user is None:
@@ -778,6 +821,71 @@ async def back_to_menu(callback: CallbackQuery) -> None:
         InlineKeyboardMarkup(inline_keyboard=[]),
     )
     await callback.answer()
+
+
+@router.message(F.photo)
+async def payment_photo(message: Message, bot: Bot) -> None:
+    """Payment screenshot: store the proof and ask an admin to review it."""
+    if message.from_user is None or not message.photo:
+        return
+    user = message.from_user
+    db.upsert_user(DB_PATH, user.id, user.full_name)
+    file_id = message.photo[-1].file_id
+    try:
+        downloaded = await bot.download(file_id)
+        image_bytes = (
+            downloaded.getvalue()
+            if hasattr(downloaded, "getvalue")
+            else downloaded.read()
+        )
+    except Exception:  # noqa: BLE001 - tell the client to retry
+        await message.answer("Не удалось загрузить скриншот. Попробуйте отправить ещё раз.")
+        return
+
+    result = payment.submit_payment_proof(
+        DB_PATH, "telegram", str(user.id), image_bytes, file_id=file_id
+    )
+    if result["status"] == "duplicate":
+        await message.answer(
+            "Этот скриншот уже был получен. Дождитесь подтверждения оплаты администратором."
+        )
+        return
+    if result["status"] != "ok":
+        await message.answer(
+            "Сейчас нет записи, ожидающей оплаты. Скриншот можно будет отправить после записи."
+        )
+        return
+
+    await message.answer("Скриншот получен, проверяю оплату… Спасибо!")
+    booking = db.get_booking_full(DB_PATH, int(result["booking_id"])) or {}
+    stage_label = "Предоплата" if result["stage"] == "prepay" else "Остаток оплаты"
+    ocr_text = {True: "сумма найдена", False: "сумма не найдена", None: "OCR недоступен"}[
+        result["ocr_found"]
+    ]
+    caption = (
+        "💳 <b>Скриншот оплаты</b>\n\n"
+        f"Клиент: {user.full_name}\n"
+        f"Запись №{result['booking_id']}, "
+        f"{format_date_label(str(booking.get('date') or ''))} {booking.get('time') or ''}\n"
+        f"Этап: {stage_label}\n"
+        f"Сумма: {result['amount']} ₽\n"
+        f"OCR: {ocr_text}"
+    )
+    for admin_id in ADMIN_IDS:
+        try:
+            await bot.send_photo(
+                admin_id,
+                file_id,
+                caption=caption,
+                parse_mode="HTML",
+                reply_markup=keyboards.payment_review_keyboard(
+                    int(result["booking_id"]), str(result["stage"])
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 - one admin failing is not fatal
+            logging.getLogger(__name__).warning(
+                "payment photo to admin failed: %s", exc.__class__.__name__
+            )
 
 
 # Registered last: free-form text that matched nothing above gets the menu

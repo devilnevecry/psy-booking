@@ -258,7 +258,9 @@
   });
   el.slots.addEventListener('click', function (e) {
     var b = e.target.closest('button.slot'); if (!b || b.disabled) return;
-    S.sel = { date: b.dataset.date, time: b.dataset.time }; showNotice(''); render();
+    S.sel = { date: b.dataset.date, time: b.dataset.time }; showNotice('');
+    if (window.trackGoal) window.trackGoal('slot_selected');
+    render();
     ensureVisible(el.pick);
     refreshNow('select');
   });
@@ -272,9 +274,10 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) refreshNow('bfcache'); });
   document.addEventListener('langchange', function () { render(); updateNextSlot(); updateFormatChip(); });
   document.querySelectorAll('[data-format]').forEach(function (a) {
-    a.addEventListener('click', function () { S.format = a.dataset.format; updateFormatChip(); });
+    a.addEventListener('click', function () { S.format = a.dataset.format; updateFormatChip(); if (window.trackGoal) window.trackGoal('format_selected'); });
   });
   if (el.formatChip) el.formatChip.addEventListener('click', function () { S.format = null; updateFormatChip(); render(); });
+  if (el.tg) el.tg.addEventListener('click', function () { if (window.trackGoal) window.trackGoal('bot_click'); });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (en) {
       var was = S.inView; S.inView = en[0].isIntersecting; if (S.inView && !was) refreshNow('enter');

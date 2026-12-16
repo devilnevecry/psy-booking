@@ -20,7 +20,7 @@ from typing import Any
 
 import aiohttp
 
-from bot import channel_flow, channels, config, db
+from bot import channel_flow, channels, config, db, payment
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +99,56 @@ def _payload_of(raw: Any) -> str:
     return ""
 
 
+def _photo_url(attachments: Any) -> str | None:
+    if not isinstance(attachments, list):
+        return None
+    for attachment in attachments:
+        if not isinstance(attachment, dict) or attachment.get("type") != "photo":
+            continue
+        sizes = (attachment.get("photo") or {}).get("sizes") or []
+        if sizes and isinstance(sizes[-1], dict):
+            url = str(sizes[-1].get("url") or "")
+            if url.startswith("http"):
+                return url
+    return None
+
+
+async def _handle_payment_photo(
+    session: aiohttp.ClientSession, peer_id: str, user_id: str, url: str
+) -> None:
+    image_bytes = b""
+    try:
+        async with session.get(url) as response:
+            if response.status == 200:
+                image_bytes = await response.read()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("VK payment photo download failed: %s", exc.__class__.__name__)
+    if not image_bytes:
+        text = "Не удалось загрузить скриншот. Пришлите скриншот оплаты ещё раз."
+    else:
+        result = payment.submit_payment_proof(
+            config.DB_PATH, "vk", user_id, image_bytes
+        )
+        if result["status"] == "duplicate":
+            text = "Этот скриншот уже был получен. Дождитесь подтверждения оплаты администратором."
+        elif result["status"] != "ok":
+            text = "Сейчас нет записи, ожидающей оплаты. Скриншот можно будет отправить после записи."
+        else:
+            text = "Скриншот получен, проверяю оплату… Спасибо!"
+            db.add_admin_event(
+                config.DB_PATH,
+                "payment_proof",
+                "💳 <b>Скриншот оплаты (VK)</b>\n\n"
+                f"Запись №{result['booking_id']} · этап: {result['stage']} · "
+                f"сумма: {result['amount']} ₽ · OCR: {result['ocr_found']}",
+                booking_id=int(result["booking_id"]),
+            )
+    try:
+        await channels.send("vk", peer_id, text, session=session)
+    except channels.ChannelError as exc:
+        logger.warning("VK payment reply failed: %s", exc)
+
+
 async def handle_update(session: aiohttp.ClientSession, update: dict[str, Any]) -> None:
     kind = update.get("type")
     obj = update.get("object") or {}
@@ -109,6 +159,10 @@ async def handle_update(session: aiohttp.ClientSession, update: dict[str, Any]) 
         user_id = str(message.get("from_id") or peer_id)
         text = (message.get("text") or "").strip()
         if not peer_id:
+            return
+        photo_url = _photo_url(message.get("attachments") or [])
+        if photo_url:
+            await _handle_payment_photo(session, peer_id, user_id, photo_url)
             return
         await _respond(session, "vk", peer_id, user_id, text or "start", "")
 

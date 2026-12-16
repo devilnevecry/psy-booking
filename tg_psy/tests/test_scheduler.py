@@ -77,6 +77,31 @@ def test_creates_meeting_and_delivers_link(path, monkeypatch):
     assert "https://telemost.yandex.ru/j/m1" in delivered[0][2]
 
 
+def test_cancelled_booking_meeting_is_cancelled_once(path, monkeypatch):
+    calls = []
+
+    async def fake_cancel(session, conference_id):
+        calls.append(conference_id)
+        return True
+
+    async def fake_send(channel, user_id, text, buttons=None, **kwargs):
+        return 1
+
+    monkeypatch.setattr(telemost, "cancel_conference", fake_cancel)
+    monkeypatch.setattr(channels, "send", fake_send)
+
+    booking_id = _booking(path, minutes=10)
+    db.save_meeting(path, booking_id, "m-cancel", "https://telemost.example/m")
+    db.cancel_booking(path, booking_id)
+
+    _scan()
+    assert calls == ["m-cancel"]
+    assert db.get_booking_full(path, booking_id)["meeting_cancelled_at"]
+
+    _scan()
+    assert calls == ["m-cancel"]  # marked: never duplicated
+
+
 def test_ambiguous_outcome_is_never_retried(path, monkeypatch):
     calls = []
 

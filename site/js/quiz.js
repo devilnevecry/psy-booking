@@ -40,6 +40,7 @@
 
   var step = 0;
   var answers = [];
+  var goalFired = false;
 
   function lang() { return window.SITE_LANG === 'en' ? 'en' : 'ru'; }
   function copy() { return COPY[lang()]; }
@@ -56,6 +57,7 @@
     box.textContent = '';
     bar.style.width = Math.round((step / c.questions.length) * 100) + '%';
     if (step >= c.questions.length) {
+      if (!goalFired) { goalFired = true; if (window.trackGoal) window.trackGoal('quiz_complete'); }
       var strong = answers[2] === 2 || (answers[1] === 2 && answers[2] === 1);
       var wrap = el('div', 'quiz-enter');
       wrap.appendChild(el('h3', null, strong ? c.resultTitle : c.softTitle));

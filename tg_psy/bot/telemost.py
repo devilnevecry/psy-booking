@@ -21,6 +21,7 @@ import asyncio
 import json
 import logging
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -112,6 +113,43 @@ async def create_conference(
     if not meeting_id or not join_url.startswith("https://"):
         raise TelemostAmbiguous("response has no valid id/join_url")
     return {"id": meeting_id, "join_url": join_url}
+
+
+async def cancel_conference(
+    session: aiohttp.ClientSession,
+    conference_id: str,
+    *,
+    token: str | None = None,
+    timeout: float | None = None,
+) -> bool:
+    """Delete a conference. True when it is gone (404 counts as success).
+
+    Mirrors the request style of :func:`create_conference`. Never raises:
+    failures are logged by class/status only (no token, no body dump).
+    """
+    token = token if token is not None else config.TELEMOST_OAUTH_TOKEN
+    if not token:
+        logger.warning("telemost cancel skipped: no token")
+        return False
+    url = f"{config.TELEMOST_API_BASE}/conferences/{quote(str(conference_id), safe='')}"
+    headers = {
+        "Authorization": f"OAuth {token}",
+        "Accept": "application/json",
+    }
+    timeout = timeout or config.TELEMOST_TIMEOUT_SECONDS
+    try:
+        async with session.delete(
+            url,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=timeout),
+        ) as response:
+            if response.status in (200, 204, 404):
+                return True
+            logger.warning("telemost cancel failed: HTTP %s", response.status)
+            return False
+    except Exception as exc:  # noqa: BLE001 - cancellation is best-effort
+        logger.warning("telemost cancel failed: %s", exc.__class__.__name__)
+        return False
 
 
 def _short(text: str, limit: int = 120) -> str:

@@ -211,6 +211,19 @@ Cron-пример (ежедневно в 3:00, хранение 14 дней):
 
 Копируйте также `app/.env` и `tg_psy/.env` в защищённое место.
 
+### Автобэкап и ротация логов (`tg_psy/deploy/backup_db.py`)
+
+`backup_db.py` ежедневно делает онлайн-бэкап БД через sqlite backup API в
+`<корень аккаунта>/psy-backups/bookings-YYYY-MM-DD.db`, проверяет целостность
+(`PRAGMA integrity_check`), удаляет бэкапы старше 14 дней и ротирует
+`tg_psy/bot.stdout` (copy-truncate — watchdog держит файл открытым) и
+`tg_psy/cron.log` при размере больше 20 МБ, оставляя копии `.1/.2/.3`.
+Скрипт печатает только короткие итоги, при ошибке завершается с кодом 1.
+
+```cron
+30 3 * * * cd ~/www/tg_psy && .venv/bin/python deploy/backup_db.py >> ~/psy-backups/backup.log 2>&1
+```
+
 ## 8. Обновление
 
 ```bash

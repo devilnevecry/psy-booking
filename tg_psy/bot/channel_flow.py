@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from bot import config, db
+from bot import config, db, payment
 from bot.channels import label as channel_label
 from bot.slots import format_date_label, get_free_slots, upcoming_dates
 
@@ -259,6 +259,21 @@ def handle(
             return [("Некорректные данные.", MENU_BUTTONS)]
         return [_start_reschedule(path, channel, user_id, int(parts[1]))]
 
+    if lower.startswith("link|"):
+        parts = lower.split("|")
+        if len(parts) != 2 or not parts[1].isdigit():
+            return [("Некорректные данные. Начните заново: /start", MENU_BUTTONS)]
+        booking = db.get_booking_full(path, int(parts[1]))
+        if (
+            not booking
+            or booking.get("channel") != channel
+            or str(booking.get("channel_user_id")) != str(user_id)
+            or booking["status"] != "active"
+            or not booking.get("meeting_url")
+        ):
+            return [("Ссылка на встречу пока недоступна.", MENU_BUTTONS)]
+        return [(f"🔗 Ссылка на встречу: {booking['meeting_url']}", MENU_BUTTONS)]
+
     if lower.startswith("cancel|"):
         parts = lower.split("|")
         if len(parts) != 2 or not parts[1].isdigit():
@@ -392,6 +407,8 @@ def _reserve(
         name=name,
         consent_version=config.CONSENT_VERSION,
         format=fmt if fmt in FORMAT_LABELS else None,
+        payment_state="awaiting_prepay",
+        payment_prepay_amount=payment.prepay_amount(fmt if fmt in FORMAT_LABELS else None),
     )
     if booking_id is None:
         return _taken_reply(path, date, time)
@@ -406,6 +423,7 @@ def _reserve(
         f"Дата: {format_date_label(date)} ({date})\n"
         f"Время: {time}\n"
         + (f"Формат сессии: {FORMAT_LABELS[fmt]}\n" if fmt in FORMAT_LABELS else "")
+        + f"Предоплата: ожидается ({payment.prepay_amount(fmt if fmt in FORMAT_LABELS else None)} ₽)\n"
         + f"Запись №{booking_id}",
         booking_id=booking_id,
     )
@@ -415,7 +433,8 @@ def _reserve(
         f"📅 {format_date_label(date)}, {time}\n"
         + (f"📋 Формат сессии: {FORMAT_LABELS[fmt]}\n" if fmt in FORMAT_LABELS else "")
         + "Ссылку на видеовстречу пришлём сюда за 15 минут до начала.\n\n"
-        "Если планы изменятся, перенесите или отмените запись в разделе «Мои записи».",
+        + payment.payment_instructions(fmt if fmt in FORMAT_LABELS else None)
+        + "\n\nЕсли планы изменятся, перенесите или отмените запись в разделе «Мои записи».",
         [[{"label": "📋 Мои записи", "payload": "my"}],
          [{"label": "🏠 В меню", "payload": "menu"}]],
     )
@@ -433,6 +452,13 @@ def _my_bookings(path: str, channel: str, user_id: str) -> Reply:
     rows: list[list[Button]] = []
     for booking in bookings:
         lines.append(f"• {format_date_label(booking['date'])}, {booking['time']}")
+        if booking.get("meeting_url"):
+            rows.append([
+                {
+                    "label": "🔗 Ссылка на встречу",
+                    "payload": f"link|{booking['id']}",
+                }
+            ])
         rows.append([
             {
                 "label": f"📅 Перенести {format_date_label(booking['date'])} {booking['time']}",

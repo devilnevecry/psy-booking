@@ -63,6 +63,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   parity, pretty-printed `sitemap.xml` with `lastmod`, and `?lang=en|ru`
   deep-link support in `app.js` (single-URL site: no hreflang; EN is indexed
   only via Google JS rendering).
+- Payments pass: 50% prepayment with screenshot proof and manual admin
+  approval (Telegram photo forwarding with review buttons; VK/MAX photo
+  parsing), optional OCR amount hint, manual «receipt issued» step for
+  Мой налог, payment state on bookings, prepayment line in the 24 h
+  reminder; cancelled bookings now also cancel their Telemost meeting.
+  Metrika goals (`trackGoal`: bot_click/slot_selected/format_selected/
+  quiz_complete/book_click), meeting-link buttons in «Мои записи», daily
+  `deploy/backup_db.py` with log rotation, and animation fixes (no floaty
+  loop, pointer-fine parallax, language wave). Bot test suite: 179 tests.
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 

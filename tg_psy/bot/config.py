@@ -103,3 +103,7 @@ TELEMOST_TIMEOUT_SECONDS: int = _get_int("TELEMOST_TIMEOUT_SECONDS", 20)
 MEETING_LEAD_MINUTES: int = _get_int("MEETING_LEAD_MINUTES", 15)
 MEETING_MAX_ATTEMPTS: int = _get_int("MEETING_MAX_ATTEMPTS", 3)
 SCHEDULER_POLL_SECONDS: int = _get_int("SCHEDULER_POLL_SECONDS", 30)
+
+# --- Prepayment (50% upfront, screenshot proof, manual admin approval) ----- #
+PAYMENT_DETAILS: str = os.getenv("PAYMENT_DETAILS", "").strip()
+PAYMENT_RECIPIENT_NAME: str = os.getenv("PAYMENT_RECIPIENT_NAME", "").strip()

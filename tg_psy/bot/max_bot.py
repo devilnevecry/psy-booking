@@ -32,12 +32,36 @@ from typing import Any
 
 import aiohttp
 
-from bot import channel_flow, channels, config, db, redact
+from bot import channel_flow, channels, config, db, payment, redact
 
 logger = logging.getLogger(__name__)
 
 UPDATE_TYPES = ["message_created", "message_callback", "bot_started"]
 BOOK_PAYLOAD_RE = re.compile(r"book_\d{8}_\d{4}(?:_(?:diag|regular|extended))?")
+
+
+def _find_image_url(obj: Any, _key: str = "") -> str | None:
+    """Recursively find an image URL in an update payload (payment screenshots)."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            found = _find_image_url(value, str(key))
+            if found:
+                return found
+        return None
+    if isinstance(obj, (list, tuple)):
+        for item in obj:
+            found = _find_image_url(item, _key)
+            if found:
+                return found
+        return None
+    if isinstance(obj, str) and obj.startswith("http"):
+        key = _key.lower()
+        if "photo" in key or "image" in key:
+            return obj
+        path = obj.split("?", 1)[0].lower()
+        if key == "url" and path.endswith((".jpg", ".jpeg", ".png", ".webp")):
+            return obj
+    return None
 MAX_TEXT_LIMIT = 4000
 
 
@@ -119,6 +143,42 @@ def _spool_failure(db_path: str, incoming: str, failed_dir: str, name: str, exc:
     return True
 
 
+async def _handle_payment_photo(
+    session: aiohttp.ClientSession, user_id: str, url: str
+) -> None:
+    image_bytes = b""
+    try:
+        async with session.get(url) as response:
+            if response.status == 200:
+                image_bytes = await response.read()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("MAX payment photo download failed: %s", exc.__class__.__name__)
+    if not image_bytes:
+        text = "Не удалось загрузить скриншот. Пришлите скриншот оплаты ещё раз."
+    else:
+        result = payment.submit_payment_proof(
+            config.DB_PATH, "max", user_id, image_bytes
+        )
+        if result["status"] == "duplicate":
+            text = "Этот скриншот уже был получен. Дождитесь подтверждения оплаты администратором."
+        elif result["status"] != "ok":
+            text = "Сейчас нет записи, ожидающей оплаты. Скриншот можно будет отправить после записи."
+        else:
+            text = "Скриншот получен, проверяю оплату… Спасибо!"
+            db.add_admin_event(
+                config.DB_PATH,
+                "payment_proof",
+                "💳 <b>Скриншот оплаты (MAX)</b>\n\n"
+                f"Запись №{result['booking_id']} · этап: {result['stage']} · "
+                f"сумма: {result['amount']} ₽ · OCR: {result['ocr_found']}",
+                booking_id=int(result["booking_id"]),
+            )
+    try:
+        await channels.send("max", user_id, text[:MAX_TEXT_LIMIT], session=session)
+    except channels.ChannelError as exc:
+        logger.warning("MAX payment reply failed: %s", exc)
+
+
 async def process_update(session: aiohttp.ClientSession, update: dict[str, Any]) -> None:
     kind = str(update.get("update_type") or "")
     if kind == "message_created":
@@ -133,6 +193,23 @@ async def process_update(session: aiohttp.ClientSession, update: dict[str, Any])
         if _seen(f"msg:{mid}"):
             return
         name = _display_name(sender)
+        image_url = _find_image_url(message)
+        if image_url:
+            await _handle_payment_photo(session, user_id, image_url)
+            _mark_seen(f"msg:{mid}")
+            return
+        if not text and message.get("attachments"):
+            try:
+                await channels.send(
+                    "max",
+                    user_id,
+                    "Пришлите скриншот оплаты — или выберите время кнопкой ниже.",
+                    session=session,
+                )
+            except channels.ChannelError as exc:
+                logger.warning("MAX payment prompt failed: %s", exc)
+            _mark_seen(f"msg:{mid}")
+            return
         await _run_flow(session, user_id, name, text or "start")
         _mark_seen(f"msg:{mid}")
 

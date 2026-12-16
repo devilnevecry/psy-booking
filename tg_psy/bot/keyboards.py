@@ -55,6 +55,21 @@ def cancel_confirm_keyboard(booking_id: int) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def payment_review_keyboard(booking_id: int, stage: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="✅ Подтвердить оплату", callback_data=f"pay_ok|{booking_id}|{stage}")
+    builder.button(text="❌ Отклонить скриншот", callback_data=f"pay_no|{booking_id}|{stage}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def receipt_done_keyboard(booking_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🧾 Чек выдан", callback_data=f"receipt_done|{booking_id}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
 def admin_cancel_confirm_keyboard(booking_id: int, date: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="✅ Да, отменить", callback_data=f"admin_cancel_yes|{booking_id}")
@@ -93,6 +108,11 @@ def client_bookings_keyboard(
     for booking in bookings:
         if booking["status"] != "active":
             continue
+        if booking.get("meeting_url"):
+            builder.button(
+                text=f"🔗 Ссылка на встречу {booking['date']} {booking['time']}",
+                callback_data=f"link|{booking['id']}",
+            )
         builder.button(
             text=f"📅 Перенести {booking['date']} {booking['time']}",
             callback_data=f"reschedule|{booking['id']}",
@@ -157,10 +177,18 @@ def schedule_keyboard(
     bookings: Sequence[dict[str, Any]],
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+    payment_icons = {
+        "awaiting_prepay": "💳",
+        "prepay_submitted": "⏳",
+        "awaiting_final": "💳",
+        "final_submitted": "⏳",
+        "paid": "✅",
+    }
     for booking in bookings:
         name = booking.get("name") or "Без имени"
+        icon = payment_icons.get(str(booking.get("payment_state") or ""), "")
         builder.button(
-            text=f"❌ {booking['time']} — {name}",
+            text=f"❌ {icon}{booking['time']} — {name}",
             callback_data=f"admin_cancel|{booking['id']}",
         )
     builder.button(text="🚫 Закрыть день", callback_data=f"close|{date}")

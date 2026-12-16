@@ -449,3 +449,23 @@ def test_clear_pending_reschedule_helper(path, monkeypatch):
     db.set_meta(path, key, "9")
     client_handlers._clear_pending_reschedule(42)
     assert db.get_meta(path, key) == ""
+
+
+def test_meeting_link_and_payment_review_keyboards():
+    from bot import keyboards
+
+    with_link = keyboards.client_bookings_keyboard(
+        [{"id": 5, "date": DATE, "time": "10:00", "status": "active",
+          "meeting_url": "https://telemost.example/fake-uuid-2"}]
+    )
+    assert "link|5" in _callback_data(with_link)
+
+    without_link = keyboards.client_bookings_keyboard(
+        [{"id": 6, "date": DATE, "time": "10:00", "status": "active"}]
+    )
+    assert "link|6" not in _callback_data(without_link)
+
+    review = keyboards.payment_review_keyboard(5, "prepay")
+    assert "pay_ok|5|prepay" in _callback_data(review)
+    assert "pay_no|5|prepay" in _callback_data(review)
+    assert "receipt_done|5" in _callback_data(keyboards.receipt_done_keyboard(5))

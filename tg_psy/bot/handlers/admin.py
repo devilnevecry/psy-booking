@@ -1,6 +1,7 @@
 """Admin (psychologist) handlers."""
 
 import asyncio
+import logging
 import re
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
@@ -11,7 +12,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
-from bot import channels, db, keyboards, privacy, telemost
+from bot import channels, db, keyboards, payment, privacy, telemost
 from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, DAYS_AHEAD, DB_PATH, WORK_END, WORK_START
 from bot.handlers import (
     booking_channel,
@@ -747,6 +748,136 @@ def _is_telemost_url(url: str) -> bool:
         parsed.scheme == "https"
         and bool(parsed.netloc)
         and (parsed.netloc == "telemost.yandex.ru" or parsed.netloc.endswith(".telemost.yandex.ru"))
+    )
+
+
+async def _notify_payment_client(bot: Bot, booking: dict, text: str) -> None:
+    channel = booking.get("channel") or "telegram"
+    if channel == "telegram" and booking.get("tg_id"):
+        try:
+            await bot.send_message(int(booking["tg_id"]), text)
+        except Exception as exc:  # noqa: BLE001
+            logging.getLogger(__name__).warning(
+                "payment client notify failed: %s", exc.__class__.__name__
+            )
+    elif channel in ("vk", "max") and booking.get("channel_user_id"):
+        db.queue_channel_message(
+            DB_PATH, channel, str(booking["channel_user_id"]), text
+        )
+
+
+def _payment_stage_parts(callback: CallbackQuery) -> tuple[int, str] | None:
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in ("prepay", "final"):
+        return None
+    return int(parts[1]), parts[2]
+
+
+@router.callback_query(F.data.startswith("pay_ok|"))
+async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
+    parsed = _payment_stage_parts(callback)
+    if parsed is None:
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+    booking_id, stage = parsed
+    booking = db.get_booking_full(DB_PATH, booking_id)
+    expected = "prepay_submitted" if stage == "prepay" else "final_submitted"
+    if booking is None or booking.get("payment_state") != expected:
+        await callback.answer("Состояние оплаты изменилось", show_alert=True)
+        return
+
+    db.mark_payment_verified(DB_PATH, booking_id, stage)
+    await callback.answer("Оплата подтверждена")
+    if callback.message is not None:
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception:  # noqa: BLE001 - already replied/edited elsewhere
+            pass
+
+    if stage == "prepay":
+        await _notify_payment_client(
+            bot, booking, payment.final_instructions(booking.get("format"))
+        )
+        return
+
+    await _notify_payment_client(bot, booking, "✅ Оплата подтверждена полностью. Спасибо!")
+    fmt = booking.get("format")
+    fmt_labels = {
+        "diag": "Диагностическая консультация",
+        "regular": "Регулярная сессия",
+        "extended": "Расширенная сессия",
+    }
+    total = payment.FORMAT_PRICES.get(fmt or "", payment.FORMAT_PRICES["regular"])
+    package = (
+        "🧾 <b>Оплата завершена — сформируйте чек в «Мой налог»</b>\n\n"
+        f"Клиент: {client_label(booking)}\n"
+        f"Запись №{booking_id}, {format_date_label(booking['date'])} {booking['time']}\n"
+        f"Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия')}\n"
+        f"Сумма итого: {total} ₽"
+    )
+    for admin_id in ADMIN_IDS:
+        try:
+            await bot.send_message(
+                admin_id,
+                package,
+                parse_mode="HTML",
+                reply_markup=keyboards.receipt_done_keyboard(booking_id),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logging.getLogger(__name__).warning(
+                "payment package to admin failed: %s", exc.__class__.__name__
+            )
+
+
+@router.callback_query(F.data.startswith("pay_no|"))
+async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
+    parsed = _payment_stage_parts(callback)
+    if parsed is None:
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+    booking_id, stage = parsed
+    booking = db.get_booking_full(DB_PATH, booking_id)
+    expected = "prepay_submitted" if stage == "prepay" else "final_submitted"
+    if booking is None or booking.get("payment_state") != expected:
+        await callback.answer("Состояние оплаты изменилось", show_alert=True)
+        return
+
+    db.mark_payment_rejected(DB_PATH, booking_id, stage)
+    await callback.answer("Скриншот отклонён")
+    if callback.message is not None:
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception:  # noqa: BLE001
+            pass
+    await _notify_payment_client(
+        bot,
+        booking,
+        "Скрин оплаты не читается или сумма не найдена. "
+        "Пришлите, пожалуйста, скриншот ещё раз.",
+    )
+
+
+@router.callback_query(F.data.startswith("receipt_done|"))
+async def receipt_issued(callback: CallbackQuery, bot: Bot) -> None:
+    parts = callback.data.split("|") if callback.data else []
+    if len(parts) != 2 or not parts[1].isdigit():
+        await callback.answer("Некорректные данные", show_alert=True)
+        return
+    booking_id = int(parts[1])
+    booking = db.get_booking_full(DB_PATH, booking_id)
+    if booking is None or booking.get("receipt_issued_at"):
+        await callback.answer("Чек уже отмечен", show_alert=True)
+        return
+
+    db.mark_receipt_issued(DB_PATH, booking_id)
+    await callback.answer("Чек отмечен как выданный")
+    if callback.message is not None:
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception:  # noqa: BLE001
+            pass
+    await _notify_payment_client(
+        bot, booking, "Спасибо! Чек сформирован — отправим его вам в ближайшее время."
     )
 
 

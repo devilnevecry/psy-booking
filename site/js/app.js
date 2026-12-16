@@ -77,6 +77,13 @@
     // Session recording (webvisor) and click maps are intentionally OFF: the page contains a booking form.
     window.ym(YM_ID, 'init', { webvisor: false, clickmap: false, trackLinks: false, accurateTrackBounce: false });
   }
+  window.trackGoal = function (name) {
+    try { if (typeof window.ym === 'function') window.ym(YM_ID, 'reachGoal', name); } catch (e) {}
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href="#booking"]') : null;
+    if (a) window.trackGoal('book_click');
+  });
   function applyChoice() { if (store.get('analytics') === 'yes') loadMetrica(); bar.hidden = store.get('analytics') !== null; }
   $('#cookieAccept').addEventListener('click', function () { store.set('analytics', 'yes'); applyChoice(); });
   $('#cookieDecline').addEventListener('click', function () { store.set('analytics', 'no'); applyChoice(); });
@@ -116,7 +123,8 @@
       revealEls.forEach(show);
     }
 
-    var pxEls = all('[data-parallax]').map(function (el) {
+    var finePointer = !!(window.matchMedia && window.matchMedia('(pointer:fine)').matches);
+    var pxEls = (finePointer ? all('[data-parallax]') : []).map(function (el) {
       return { el: el, img: el.querySelector('img'), speed: parseFloat(el.getAttribute('data-parallax')) || 0.06 };
     });
     var navEl = $('.nav');
@@ -129,7 +137,7 @@
         var rect = item.el.getBoundingClientRect();
         if (rect.bottom < 0 || rect.top > vh) return;
         var delta = (rect.top + rect.height / 2) - vh / 2;
-        var y = -delta * item.speed;
+        var y = Math.round(-delta * item.speed);
         item.img.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0) scale(1.08)';
       });
       if (navEl) navEl.classList.toggle('scrolled', window.scrollY > 24);
@@ -158,6 +166,30 @@
     }
     splitWords();
     document.addEventListener('langchange', splitWords);
+
+    // Language wave: headings/leads reassemble word by word on language change.
+    document.addEventListener('langchange', function () {
+      all('h1,h2,h3,.sub,.hero-copy p').forEach(function (he) {
+        if (!he || he.children.length || !he.textContent.trim()) return;
+        var words = he.textContent.trim().split(/\s+/).filter(Boolean);
+        he.textContent = '';
+        words.forEach(function (w, i) {
+          var s = document.createElement('span');
+          s.className = 'w';
+          s.textContent = w;
+          s.style.transitionDelay = Math.min(i * 35, 700) + 'ms';
+          he.appendChild(s);
+          he.appendChild(document.createTextNode(' '));
+        });
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(function () { he.classList.add('words-in'); });
+        });
+        window.setTimeout(function () {
+          he.textContent = words.join(' ');
+          he.classList.remove('words-in');
+        }, 1600);
+      });
+    });
 
     // FAQ: animate open/close height instead of the native jump.
     all('details').forEach(function (d) {

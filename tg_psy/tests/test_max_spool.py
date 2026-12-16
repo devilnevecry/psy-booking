@@ -65,6 +65,21 @@ def test_prune_max_seen_removes_only_old_markers(path):
     assert db.get_meta(path, "unrelated") == str(now - 30 * 86400)
 
 
+def test_find_image_url_in_nested_update():
+    update = {
+        "update_type": "message_created",
+        "message": {
+            "body": {"text": ""},
+            "attachments": [{"type": "image", "payload": {"url": "https://cdn.example/x.png"}}],
+        },
+    }
+    assert max_bot._find_image_url(update) == "https://cdn.example/x.png"
+    assert max_bot._find_image_url({"photo_url": "https://cdn.example/y.jpg"}) == \
+        "https://cdn.example/y.jpg"
+    assert max_bot._find_image_url({"body": {"text": "привет"}}) is None
+    assert max_bot._find_image_url({"url": "https://example.com/page"}) is None
+
+
 def test_book_payload_regex_captures_format_suffix():
     import json
 

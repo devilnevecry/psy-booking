@@ -341,15 +341,25 @@ async def _scan(bot: Bot, t_session, c_session) -> None:
         user_id = booking.get("channel_user_id") or booking.get("tg_id")
         if not user_id:
             continue
-        db.queue_channel_message(
-            config.DB_PATH,
-            booking.get("channel") or "telegram",
-            str(user_id),
+        reminder_text = (
             "Напоминаю: завтра, "
             + _slot(booking)
             + ", состоится консультация.\n"
             "Ссылка на видеовстречу придёт сюда за 15 минут до начала.\n"
-            "Если планы изменились, отмените или перенесите запись через «Мои записи».",
+            "Если планы изменились, отмените или перенесите запись через «Мои записи»."
+        )
+        if booking.get("payment_state") == "awaiting_prepay" and booking.get(
+            "payment_prepay_amount"
+        ):
+            reminder_text += (
+                f"\n💳 Предоплата {booking['payment_prepay_amount']} ₽ ещё не "
+                "подтверждена — пришлите скриншот оплаты в боте."
+            )
+        db.queue_channel_message(
+            config.DB_PATH,
+            booking.get("channel") or "telegram",
+            str(user_id),
+            reminder_text,
         )
         db.mark_reminder24_sent(config.DB_PATH, int(booking["id"]))
 
@@ -368,6 +378,28 @@ async def _scan(bot: Bot, t_session, c_session) -> None:
         db.mark_waitlist_notified(config.DB_PATH, int(waiter["id"]))
 
     configured = telemost.is_configured()
+
+    # 1d. Cancel Telemost meetings left behind by cancelled bookings.
+    if configured:
+        for booking in db.bookings_to_cancel_meetings(config.DB_PATH, limit=20):
+            try:
+                cancelled = await telemost.cancel_conference(
+                    t_session, str(booking["meeting_id"])
+                )
+            except Exception:  # noqa: BLE001 - best-effort, warn once below
+                cancelled = False
+            if cancelled:
+                db.mark_meeting_cancelled(config.DB_PATH, int(booking["id"]))
+            else:
+                _warn_once(
+                    f"telemost_cancel_fail:{booking['id']}",
+                    "⚠️ <b>Телемост: не удалось отменить встречу</b>\n\n"
+                    f"Запись №{booking['id']}, {_slot(booking)}\n"
+                    f"Клиент: {_client(booking)}\n\n"
+                    "Встреча отменённой записи могла остаться в Телемост. "
+                    "Отмените её вручную.",
+                    booking_id=int(booking["id"]),
+                )
 
     for booking in bookings:
         start = _start(booking)

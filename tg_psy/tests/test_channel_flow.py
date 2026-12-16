@@ -271,6 +271,40 @@ def test_reschedule_keeps_format_without_asking(path):
     assert moved["format"] == "extended"
 
 
+def test_reserve_sets_payment_state_and_instructions(path, monkeypatch):
+    from bot import config as bot_config
+
+    monkeypatch.setattr(bot_config, "PAYMENT_DETAILS", "", raising=False)
+    channel_flow.handle(path, "vk", "42", "Тест", "consent|yes")
+    channel_flow.handle(path, "vk", "42", "Тест", f"time|{DATE}|10:00")
+    channel_flow.handle(path, "vk", "42", "Тест", f"fmt|{DATE}|10:00|regular")
+    done = channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|10:00|regular")[0]
+    assert "Предоплата 50%: 750 ₽" in done[0]
+    booking = db.get_channel_bookings(path, "vk", "42", active_only=True)[0]
+    assert booking["payment_state"] == "awaiting_prepay"
+
+
+def test_meeting_link_button_and_reply(path):
+    booking_id = db.create_channel_booking(
+        path, "vk", "42", DATE, "10:00", name="Тест",
+        consent_version=config.CONSENT_VERSION,
+    )
+    db.set_channel_consent(path, "vk", "42", config.CONSENT_VERSION)
+    db.save_meeting(
+        path, int(booking_id), "m-link", "https://telemost.example/fake-uuid-1"
+    )
+
+    mine = channel_flow.handle(path, "vk", "42", "Тест", "my")[0]
+    assert f"link|{booking_id}" in _buttons(mine)
+
+    reply = channel_flow.handle(path, "vk", "42", "Тест", f"link|{booking_id}")[0]
+    assert "https://telemost.example/fake-uuid-1" in reply[0]
+
+    other = channel_flow.handle(path, "vk", "99", "Чужой", f"link|{booking_id}")[0]
+    assert "недоступна" in other[0]
+    assert "fake-uuid-1" not in other[0]
+
+
 def test_book_with_empty_schedule_reports_no_slots(tmp_path):
     p = str(tmp_path / "empty.db")
     db.init_db(p)

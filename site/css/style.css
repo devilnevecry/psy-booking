@@ -285,13 +285,14 @@ details p{margin:0 0 1.2rem}
 .slot-in{animation:rise-in .45s var(--ease) both}
 details[open] p{animation:faq-in .35s var(--ease)}
 @keyframes faq-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.w{display:inline-block;opacity:0;transform:translateY(.45em);filter:blur(4px);transition:opacity .6s var(--ease),transform .6s var(--ease),filter .6s var(--ease)}
+.words-in .w{opacity:1;transform:none;filter:blur(0)}
 .blob-panel .w{display:inline-block;opacity:0;transform:translateY(.45em);filter:blur(4px);transition:opacity .6s var(--ease),transform .6s var(--ease),filter .6s var(--ease)}
 .blob-panel.inview .w,.blob-panel.words-in .w{opacity:1;transform:none;filter:blur(0)}
 .strip{transition:opacity .45s var(--ease),transform .45s var(--ease)}
 .strip.hide{opacity:0;transform:translateY(8px)}
 .portrait.blob-c{transition:transform .3s var(--ease)}
-.portrait.blob-a img{animation:floaty 7s var(--ease) infinite alternate}
-@keyframes floaty{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+
 #contacts{text-align:center}
 #contacts .chips{justify-content:center}
 #steps .h2{text-align:center}
