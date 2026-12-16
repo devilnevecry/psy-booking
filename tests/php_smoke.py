@@ -79,6 +79,7 @@ def main() -> int:
 
     status, avail = get("/api/availability.php")
     check("availability 200", status == 200, f"(got {status})")
+    check("availability tz name", avail.get("tz") == "Europe/Moscow", f"(got {avail.get('tz')!r})")
     check(
         "availability serverTime offset",
         bool(re.search(r"([+-]\d{2}:\d{2}|Z)$", avail.get("serverTime") or "")),

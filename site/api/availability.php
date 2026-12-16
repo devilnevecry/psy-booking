@@ -20,7 +20,7 @@ try {
         $times = slot_times($windows, $sm, $date, $now, $lead);
         foreach ($times as $t) $days[$date][] = ['t' => $t, 'free' => !isset($booked["$date $t"])];   // only time + free/taken: no personal data
     }
-    send_json(200, ['rev' => (int)meta('rev', '1'), 'serverTime' => $now->format('Y-m-d\TH:i:sP'), 'days' => (object)$days]);
+    send_json(200, ['rev' => (int)meta('rev', '1'), 'serverTime' => $now->format('Y-m-d\TH:i:sP'), 'tz' => cfg('SITE_TZ', 'Europe/Moscow'), 'days' => (object)$days]);
 } catch (Throwable $e) {
     log_event('availability_error', ['type' => get_class($e)]);
     send_json(503, ['error' => 'unavailable']);

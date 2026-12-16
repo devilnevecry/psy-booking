@@ -12,7 +12,7 @@
     nextSlot: $('nextSlot'), formatChip: $('formatChip')
   };
   var S = { days: null, rev: 0, today: null, seq: 0, applied: 0, inflight: 0, fails: 0, lastOk: 0, view: null,
-            sel: null, inView: false, timer: null, links: null, linksFailed: false, format: null, tzOffset: '+03:00', renderSig: null };
+            sel: null, inView: false, timer: null, links: null, linksFailed: false, format: null, tzOffset: '+03:00', tzName: null, renderSig: null };
 
   function lang() { return window.SITE_LANG === 'en' ? 'en' : 'ru'; }
   function T(key, vars) {
@@ -87,6 +87,7 @@
         S.today = (d.serverTime || '').slice(0, 10) || S.today;
         var tzMatch = (d.serverTime || '').match(/([+-]\d{2}:\d{2})$/);
         if (tzMatch) S.tzOffset = tzMatch[1];
+        if (d.tz) S.tzName = d.tz;
         if (!S.view) { var t = new Date(); S.view = { y: t.getFullYear(), m: t.getMonth() }; if (S.today) { S.view = { y: +S.today.slice(0, 4), m: +S.today.slice(5, 7) - 1 }; } }
         reconcileSelection(); render(); updateNextSlot();
       })
@@ -165,12 +166,38 @@
     restoreFocus(focusKey);
   }
   var animatedSlotsFor = null;
+  function zonedWallTimeToDate(dateKey, time, zone) {
+    // Epoch whose wall-clock reading in `zone` equals dateKey/time (DST-safe).
+    var p = dateKey.split('-').map(Number), tm = time.split(':').map(Number);
+    var target = Date.UTC(p[0], p[1] - 1, p[2], tm[0], tm[1]);
+    var utc = target;
+    var fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    for (var i = 0; i < 3; i++) {
+      var parts = {};
+      fmt.formatToParts(new Date(utc)).forEach(function (x) { parts[x.type] = x.value; });
+      var asUTC = Date.UTC(+parts.year, +parts.month - 1, +parts.day, (+parts.hour) % 24, +parts.minute);
+      var diff = target - asUTC;
+      if (!diff) break;
+      utc += diff;
+    }
+    return new Date(utc);
+  }
   function localTimeLabel(dateKey, time) {
     try {
-      var d = new Date(dateKey + 'T' + time + ':00' + (S.tzOffset || '+03:00'));
+      var d = S.tzName
+        ? zonedWallTimeToDate(dateKey, time, S.tzName)
+        : new Date(dateKey + 'T' + time + ':00' + (S.tzOffset || '+03:00'));
       if (isNaN(d)) return null;
       var loc = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-      return loc !== time ? loc : null;
+      if (loc === time) return null;
+      var locDate = d.toLocaleDateString('en-CA');
+      if (locDate !== dateKey) {
+        return loc + ' · ' + d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+      }
+      return loc;
     } catch (e) { return null; }
   }
   function updateNextSlot() {
