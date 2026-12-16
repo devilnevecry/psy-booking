@@ -109,3 +109,22 @@ def test_rejected_returns_to_awaiting_and_receipt_mark(path):
 
     db.mark_receipt_issued(path, booking_id)
     assert db.get_booking_full(path, booking_id)["receipt_issued_at"]
+
+
+def test_ocr_extract_reads_amount_from_generated_receipt():
+    import io
+
+    import pytest
+    from PIL import Image, ImageDraw
+
+    pytest.importorskip("rapidocr_onnxruntime")
+    pytest.importorskip("cv2")
+    image = Image.new("RGB", (900, 400), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((30, 30), "SBП Perevod 750.00 RUB", fill="black")
+    draw.text((30, 90), "16.12.2026 12:00", fill="black")
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    text = payment.ocr_extract(buffer.getvalue())
+    assert text
+    assert payment.amount_found(text, 750) is True

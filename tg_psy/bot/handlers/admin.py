@@ -12,7 +12,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
-from bot import channels, db, keyboards, payment, privacy, telemost
+from bot import channels, db, ics, keyboards, payment, privacy, telemost
 from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, DAYS_AHEAD, DB_PATH, WORK_END, WORK_START
 from bot.handlers import (
     booking_channel,
@@ -795,9 +795,34 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
             pass
 
     if stage == "prepay":
-        await _notify_payment_client(
-            bot, booking, payment.final_instructions(booking.get("format"))
+        fmt = booking.get("format")
+        fmt_labels = {
+            "diag": "Диагностическая консультация",
+            "regular": "Регулярная сессия",
+            "extended": "Расширенная сессия",
+        }
+        total = payment.FORMAT_PRICES.get(fmt or "", payment.FORMAT_PRICES["regular"])
+        remaining = total - total // 2
+        caption = (
+            "✅ <b>Предоплата подтверждена — вы записаны!</b>\n\n"
+            f"📅 {format_date_label(booking['date'])}, {booking['time']} (по Москве)\n"
+            f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия')}\n\n"
+            f"Остаток {remaining} ₽ — после сессии, реквизиты те же: "
+            "пришлите скриншот оплаты сюда же.\n"
+            "📅 Файл ниже можно добавить в календарь телефона."
         )
+        sent = False
+        if booking.get("channel") == "telegram" and booking.get("tg_id"):
+            sent = await ics.send_booking_ics(
+                bot, int(booking["tg_id"]), booking, caption=caption
+            )
+        if not sent:
+            await _notify_payment_client(
+                bot,
+                booking,
+                "✅ Предоплата подтверждена — вы записаны! "
+                + payment.final_instructions(booking.get("format")),
+            )
         return
 
     await _notify_payment_client(bot, booking, "✅ Оплата подтверждена полностью. Спасибо!")

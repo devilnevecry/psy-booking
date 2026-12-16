@@ -12,7 +12,7 @@
     nextSlot: $('nextSlot'), formatChip: $('formatChip')
   };
   var S = { days: null, rev: 0, today: null, seq: 0, applied: 0, inflight: 0, fails: 0, lastOk: 0, view: null,
-            sel: null, inView: false, timer: null, links: null, linksFailed: false, format: null, tzOffset: '+03:00', tzName: null, renderSig: null };
+            sel: null, inView: false, timer: null, links: null, linksFailed: false, format: null, renderSig: null };
 
   function lang() { return window.SITE_LANG === 'en' ? 'en' : 'ru'; }
   function T(key, vars) {
@@ -85,9 +85,6 @@
         if (seq < S.applied || d.rev < S.rev) return;
         S.applied = seq; S.rev = d.rev; S.days = d.days; S.fails = 0; S.lastOk = Date.now();
         S.today = (d.serverTime || '').slice(0, 10) || S.today;
-        var tzMatch = (d.serverTime || '').match(/([+-]\d{2}:\d{2})$/);
-        if (tzMatch) S.tzOffset = tzMatch[1];
-        if (d.tz) S.tzName = d.tz;
         if (!S.view) { var t = new Date(); S.view = { y: t.getFullYear(), m: t.getMonth() }; if (S.today) { S.view = { y: +S.today.slice(0, 4), m: +S.today.slice(5, 7) - 1 }; } }
         reconcileSelection(); render(); updateNextSlot();
       })
@@ -166,40 +163,6 @@
     restoreFocus(focusKey);
   }
   var animatedSlotsFor = null;
-  function zonedWallTimeToDate(dateKey, time, zone) {
-    // Epoch whose wall-clock reading in `zone` equals dateKey/time (DST-safe).
-    var p = dateKey.split('-').map(Number), tm = time.split(':').map(Number);
-    var target = Date.UTC(p[0], p[1] - 1, p[2], tm[0], tm[1]);
-    var utc = target;
-    var fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hour12: false
-    });
-    for (var i = 0; i < 3; i++) {
-      var parts = {};
-      fmt.formatToParts(new Date(utc)).forEach(function (x) { parts[x.type] = x.value; });
-      var asUTC = Date.UTC(+parts.year, +parts.month - 1, +parts.day, (+parts.hour) % 24, +parts.minute);
-      var diff = target - asUTC;
-      if (!diff) break;
-      utc += diff;
-    }
-    return new Date(utc);
-  }
-  function localTimeLabel(dateKey, time) {
-    try {
-      var d = S.tzName
-        ? zonedWallTimeToDate(dateKey, time, S.tzName)
-        : new Date(dateKey + 'T' + time + ':00' + (S.tzOffset || '+03:00'));
-      if (isNaN(d)) return null;
-      var loc = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-      if (loc === time) return null;
-      var locDate = d.toLocaleDateString('en-CA');
-      if (locDate !== dateKey) {
-        return loc + ' · ' + d.toLocaleDateString([], { day: 'numeric', month: 'short' });
-      }
-      return loc;
-    } catch (e) { return null; }
-  }
   function updateNextSlot() {
     var node = el.nextSlot;
     if (!node) return;
@@ -208,8 +171,7 @@
       var list = S.days[dates[i]] || [];
       for (var j = 0; j < list.length; j++) {
         if (list[j].free) {
-          var loc = localTimeLabel(dates[i], list[j].t);
-          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t + (loc ? ' (' + T('your_time', { time: loc }) + ')' : '') });
+          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t });
           node.hidden = false;
           return;
         }
@@ -241,16 +203,6 @@
           b.classList.add('slot-in');
           b.style.animationDelay = Math.min(i * 45, 400) + 'ms';
         }
-        if (s.free) {
-          var locLabel = localTimeLabel(date, s.t);
-          if (locLabel) {
-            var tz = document.createElement('span');
-            tz.className = 'slot-tz';
-            tz.textContent = '· ' + locLabel;
-            b.appendChild(tz);
-            b.title = s.t + ' · ' + T('your_time', { time: locLabel });
-          }
-        }
         el.slots.appendChild(b);
       });
       if (animateSlots) animatedSlotsFor = date;
@@ -260,8 +212,7 @@
   function renderPicker(st) {
     el.pick.hidden = !S.sel;
     if (!S.sel) return;
-    var selLoc = localTimeLabel(S.sel.date, S.sel.time);
-    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time + (selLoc ? ' (' + T('your_time', { time: selLoc }) + ')' : '') });
+    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time });
 
     var urls = { telegram: channelUrl('telegram') };
     var map = { telegram: el.tg };

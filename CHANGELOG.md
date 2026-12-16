@@ -72,6 +72,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   quiz_complete/book_click), meeting-link buttons in «Мои записи», daily
   `deploy/backup_db.py` with log rotation, and animation fixes (no floaty
   loop, pointer-fine parallax, language wave). Bot test suite: 179 tests.
+- Payment/ICS refinement: slot times are shown in Moscow time only (visitor
+  timezone conversion removed); real OCR (RapidOCR, onnxruntime) now reads
+  payment screenshots with a pytesseract fallback and amount matching;
+  booking confirmation now happens only after the verified prepayment,
+  delivering the «Вы записаны» text and the `.ics` calendar file (TZID
+  Europe/Moscow, e.g. `Консультация_2026-12-16_1200.ics`) in one Telegram
+  message. Bot test suite: 180 tests.
 
 ## Current state (documented 2026-10-23, rebuild commit `96fed0c`)
 

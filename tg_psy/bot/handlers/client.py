@@ -8,14 +8,13 @@ from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
-    BufferedInputFile,
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
 )
 
-from bot import channel_flow, config, db, ics, keyboards, payment, privacy
+from bot import channel_flow, config, db, keyboards, payment, privacy
 from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, CONSENT_VERSION, DAYS_AHEAD, DB_PATH
 from bot.handlers import safe_send, safe_send_many, user_link
 from bot.slots import format_date_label, get_free_slots, is_slot_free, upcoming_dates
@@ -150,21 +149,6 @@ def _clear_pending_reschedule(tg_id: int) -> None:
         channel_flow.reschedule_key("telegram", str(tg_id)),
         "",
     )
-
-
-async def _send_booking_ics(bot: Bot, user_id: int, booking_id: int) -> None:
-    """Best-effort .ics calendar file for a booking (a fresh UID after reschedule)."""
-    try:
-        full = db.get_booking_full(DB_PATH, booking_id) or {}
-        payload = ics.build_for_booking(full)
-        await bot.send_document(
-            user_id,
-            BufferedInputFile(payload, filename=f"consultation-{booking_id}.ics"),
-        )
-    except Exception as exc:  # noqa: BLE001 - calendar file is best-effort
-        logging.getLogger(__name__).warning(
-            "ICS send failed for booking %s: %s", booking_id, exc.__class__.__name__
-        )
 
 
 def _bookings_view(tg_id: int) -> tuple[str, InlineKeyboardMarkup]:
@@ -586,17 +570,16 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
     fmt_line = f"📋 Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt else ""
     await _edit_message(
         callback,
-        "✅ Вы записаны!\n\n"
+        "📝 Запись создана — осталось подтвердить предоплатой.\n\n"
         f"📅 Дата: {label}\n"
         f"🕘 Время: {time}\n"
         f"{fmt_line}\n"
         f"{payment.payment_instructions(fmt)}\n\n"
+        "После проверки оплаты пришлём подтверждение и файл для календаря. "
         "Если планы изменятся, перенесите или отмените запись в разделе «Мои записи».",
         InlineKeyboardMarkup(inline_keyboard=[]),
     )
     await callback.answer("Запись создана")
-
-    await _send_booking_ics(bot, user.id, booking_id)
 
     await safe_send_many(
         bot,

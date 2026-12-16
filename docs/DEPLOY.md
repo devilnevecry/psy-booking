@@ -58,8 +58,8 @@ chmod 600 app/.env tg_psy/.env
 ```bash
 cd /var/www/psychologist_site/tg_psy
 python3 -m venv .venv
-.venv/bin/pip install --upgrade pip
-.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt   # включает RapidOCR для проверки скриншотов оплаты
 .venv/bin/python -m bot.main   # первый запуск: создаст bookings.db и схему
 ```
 

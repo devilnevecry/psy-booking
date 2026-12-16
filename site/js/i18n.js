@@ -68,7 +68,7 @@ window.I18N_RT = {
     botNotHeld: 'Время не резервируется на сайте: запись подтверждается в боте. Если слот успеют занять, бот предложит другое время.',
     linksFailed: 'Не удалось получить ссылки на ботов. Обновите страницу или откройте Telegram-бота.',
     gone: 'Это время только что заняли. Выберите другое — расписание обновлено.', selGone: 'Выбранное вами время стало недоступно. Выберите другое.',
-    next_free: 'Ближайшее свободное время: {date} в {time}', format_selected: 'Выбран формат: {format}', your_time: 'по вашему времени: {time}',
+    next_free: 'Ближайшее свободное время: {date} в {time}', format_selected: 'Выбран формат: {format}',
     fmt_diag: 'Диагностическая консультация (60 минут)', fmt_regular: 'Регулярная сессия (60 минут)', fmt_extended: 'Расширенная сессия (80 минут)' },
   en: { months: 'January,February,March,April,May,June,July,August,September,October,November,December'.split(','), days: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun'.split(','),
     selected: 'You selected: {date} at {time}', slots: 'Available times:', full: 'No free times on this date. Please choose another day.', pick: 'Choose a date to see available times',
@@ -78,6 +78,6 @@ window.I18N_RT = {
     botNotHeld: 'The website does not reserve the slot: the booking is confirmed in the bot. If the time is taken meanwhile, the bot will offer another one.',
     linksFailed: 'Could not load bot links. Refresh the page or open the Telegram bot.',
     gone: 'That time was just taken. Please choose another — the schedule has been updated.', selGone: 'The time you selected is no longer available. Please choose another.',
-    next_free: 'Next available time: {date} at {time}', format_selected: 'Selected format: {format}', your_time: 'your time: {time}',
+    next_free: 'Next available time: {date} at {time}', format_selected: 'Selected format: {format}',
     fmt_diag: 'Diagnostic consultation (60 minutes)', fmt_regular: 'Regular session (60 minutes)', fmt_extended: 'Extended session (80 minutes)' }
 };

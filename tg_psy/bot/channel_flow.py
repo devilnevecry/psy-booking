@@ -429,10 +429,10 @@ def _reserve(
     )
 
     return (
-        "✅ Вы записаны!\n\n"
+        "📝 Запись создана — осталось подтвердить предоплатой.\n\n"
         f"📅 {format_date_label(date)}, {time}\n"
         + (f"📋 Формат сессии: {FORMAT_LABELS[fmt]}\n" if fmt in FORMAT_LABELS else "")
-        + "Ссылку на видеовстречу пришлём сюда за 15 минут до начала.\n\n"
+        + "После проверки оплаты пришлём подтверждение и файл для календаря.\n\n"
         + payment.payment_instructions(fmt if fmt in FORMAT_LABELS else None)
         + "\n\nЕсли планы изменятся, перенесите или отмените запись в разделе «Мои записи».",
         [[{"label": "📋 Мои записи", "payload": "my"}],

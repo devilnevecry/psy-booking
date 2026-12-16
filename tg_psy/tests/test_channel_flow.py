@@ -47,7 +47,8 @@ def test_full_booking_flow_and_duplicate_protection(path):
     assert f"confirm|{DATE}|10:00|regular" in _buttons(confirm)
 
     result = channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|10:00|regular")[0]
-    assert "Вы записаны" in result[0]
+    assert "осталось подтвердить предоплатой" in result[0]
+    assert "Вы записаны" not in result[0]
 
     bookings = db.get_channel_bookings(path, "vk", "42")
     assert len(bookings) == 1

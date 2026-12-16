@@ -158,15 +158,18 @@ def test_ics_build_for_booking_extended_duration():
     )
     text = payload.decode("utf-8")
     assert "BEGIN:VCALENDAR" in text
+    assert "BEGIN:VTIMEZONE" in text
+    assert "TZID:Europe/Moscow" in text
     assert "UID:ABC123@psy-booking" in text
-    assert "DTSTART:20261220T100000" in text
-    assert "DTEND:20261220T112000" in text  # 80 minutes for extended
+    assert "DTSTART;TZID=Europe/Moscow:20261220T100000" in text
+    assert "DTEND;TZID=Europe/Moscow:20261220T112000" in text  # 80 minutes for extended
     assert "TRIGGER:-PT24H" in text
     assert "\r\n" in text
+    assert ics.ics_filename({"date": "2026-12-20", "time": "10:00"}) == "Консультация_2026-12-20_1000.ics"
 
 
 def test_ics_default_duration_and_escaping():
     payload = ics.build_ics(uid="x@psy-booking", date="2026-12-20", time="11:00", summary="A, B; C")
     text = payload.decode("utf-8")
-    assert "DTEND:20261220T120000" in text
+    assert "DTEND;TZID=Europe/Moscow:20261220T120000" in text
     assert "SUMMARY:A\\, B\\; C" in text

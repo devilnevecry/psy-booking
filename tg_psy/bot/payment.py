@@ -52,24 +52,49 @@ def final_instructions(fmt: str | None) -> str:
     )
 
 
+_RAPID_ENGINE: Any = None
+
+
+def _rapid_engine_get() -> Any:
+    global _RAPID_ENGINE
+    if _RAPID_ENGINE is None:
+        from rapidocr_onnxruntime import RapidOCR
+
+        _RAPID_ENGINE = RapidOCR()
+    return _RAPID_ENGINE
+
+
 def ocr_extract(image_bytes: bytes) -> str | None:
     """Best-effort OCR of a payment screenshot; ``None`` when unavailable.
 
-    Uses pytesseract + PIL when both are installed (the server usually has
-    neither — then the administrator decides by looking at the image itself).
+    Tries tesseract (needs the system binary + pytesseract/PIL), then
+    RapidOCR (onnxruntime, bundled models, CPU-only). When neither works
+    the administrator decides by looking at the forwarded image itself.
     """
     try:
         import pytesseract  # type: ignore[import-not-found]
         from PIL import Image  # type: ignore[import-not-found]
+
+        text = pytesseract.image_to_string(Image.open(io.BytesIO(image_bytes)))
+        text = (text or "").strip()
+        if text:
+            return text
+    except Exception:  # noqa: BLE001 - fall through to RapidOCR
+        pass
+    try:
+        import cv2  # type: ignore[import-not-found]
+        import numpy as np  # type: ignore[import-not-found]
+
+        array = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if array is None:
+            return None
+        result, _elapsed = _rapid_engine_get()(array)
+        if result:
+            text = "\n".join(str(item[1]) for item in result).strip()
+            return text or None
     except Exception:  # noqa: BLE001 - OCR is optional
         return None
-    try:
-        image = Image.open(io.BytesIO(image_bytes))
-        text = pytesseract.image_to_string(image)
-    except Exception:  # noqa: BLE001 - unreadable image
-        return None
-    text = (text or "").strip()
-    return text or None
+    return None
 
 
 def amount_found(text: str | None, expected: int) -> bool | None:
