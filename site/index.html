@@ -29,9 +29,9 @@
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <link rel="preload" as="image" href="images/meadow-hero-1200.webp" imagesrcset="images/meadow-hero-750.webp 750w, images/meadow-hero-1200.webp 1200w, images/meadow-hero.webp 1920w" imagesizes="100vw" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="css/style.css?v=20261215g">
-<script defer src="js/i18n.js?v=20261215b"></script>
-<script defer src="js/app.js?v=20261215h"></script>
-<script defer src="js/booking.js?v=20261215b"></script>
+<script defer src="js/i18n.js?v=20261216a"></script>
+<script defer src="js/app.js?v=20261215g"></script>
+<script defer src="js/booking.js?v=20261216a"></script>
 <script defer src="js/quiz.js?v=20261215a"></script>
 <script type="application/ld+json">
 {
@@ -259,7 +259,7 @@
     <h2 class="h2" data-reveal data-i18n="steps_title">Как проходит запись</h2>
     <ol class="steps">
       <li data-reveal><b>1</b><span data-i18n="step1">Выберите дату и время в календаре ниже.</span></li>
-      <li data-reveal><b>2</b><span data-i18n="step2">Подтвердите запись в боте Telegram, VK или MAX и дайте согласие на обработку данных.</span></li>
+      <li data-reveal><b>2</b><span data-i18n="step2">Подтвердите запись в Telegram-боте и дайте согласие на обработку данных.</span></li>
       <li data-reveal><b>3</b><span data-i18n="step3">Время закрепляется после подтверждения в боте. За 15 минут до начала бот пришлёт ссылку на видеовстречу. Оплата — после сессии.</span></li>
     </ol>
   </div>
@@ -272,7 +272,7 @@
     <div id="quizBox" class="quiz card" data-reveal>
       <div class="quiz-progress" aria-hidden="true"><span id="quizBar"></span></div>
       <div id="quizStep" aria-live="polite"></div>
-      <noscript><p>Квиз требует включённого JavaScript. Записаться можно ниже — в календаре на этой странице или через бота в Telegram, VK или MAX.</p></noscript>
+      <noscript><p>Квиз требует включённого JavaScript. Записаться можно ниже — в календаре на этой странице или через Telegram-бота.</p></noscript>
     </div>
   </div>
 </section>
@@ -293,7 +293,7 @@
   <picture class="bg" data-parallax="0.05"><source srcset="images/meadow-final-750.webp 750w, images/meadow-final-1200.webp 1200w, images/meadow-final.webp 1600w" sizes="100vw" type="image/webp"><img src="images/meadow-final.jpg" srcset="images/meadow-final-750.jpg 750w, images/meadow-final-1200.jpg 1200w, images/meadow-final.jpg 1600w" sizes="100vw" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
   <div class="wrap">
     <h2 class="h2 on-dark" data-reveal data-i18n="booking_title">Онлайн-запись</h2>
-    <p class="sub on-dark" data-reveal data-i18n="booking_subtitle">Выберите свободные дату и время, затем подтвердите запись в удобном боте: Telegram, VK или MAX.</p>
+    <p class="sub on-dark" data-reveal data-i18n="booking_subtitle">Выберите свободные дату и время, затем подтвердите запись в Telegram-боте.</p>
     <div class="glass glass-dark panel" data-reveal>
       <div id="syncBanner" class="banner" role="status" hidden></div>
       <button type="button" id="formatChip" class="format-chip" hidden></button>
@@ -311,8 +311,6 @@
             <p id="channelNote" class="hint" role="status"></p>
             <div class="bot-links">
               <a id="botTg" class="btn btn-primary" href="https://t.me/juliaturbasovabot" target="_blank" rel="noopener noreferrer" data-i18n="bot_telegram">Записаться через Telegram</a>
-              <a id="botVk" class="btn btn-glass-light" target="_blank" rel="noopener noreferrer" data-i18n="bot_vk" hidden>Записаться через VK</a>
-              <a id="botMax" class="btn btn-glass-light" target="_blank" rel="noopener noreferrer" data-i18n="bot_max" hidden>Записаться через MAX</a>
             </div>
             <p class="hint" data-i18n="bot_privacy">Согласие на обработку персональных данных вы дадите в боте перед подтверждением записи.</p>
             <p class="hint"><span data-i18n="privacy_pre">Подробнее —</span> <a href="docs/privacy.html" target="_blank" rel="noopener" data-i18n="footer_privacy">Политика обработки персональных данных</a></p>
@@ -331,14 +329,12 @@
     <div class="chips" data-reveal>
       <a class="btn btn-glass-light" href="https://t.me/psycho_julia" target="_blank" rel="noopener noreferrer" data-i18n="contact_tg">Написать в Telegram</a>
       <a class="btn btn-glass-light" href="https://t.me/juliaturbasovabot" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot">Записаться через бот</a>
-      <a class="btn btn-glass-light" id="contactBotVk" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot_vk" hidden>Записаться через VK-бота</a>
-      <a class="btn btn-glass-light" id="contactBotMax" target="_blank" rel="noopener noreferrer" data-i18n="contact_bot_max" hidden>Записаться через MAX-бота</a>
-      <a class="btn btn-glass-light" href="https://vk.com/write1105786199" target="_blank" rel="noopener noreferrer" data-i18n="contact_vk">Написать в ВКонтакте</a>
+      <a class="btn btn-glass-light" href="https://vk.com/write1105786199" target="_blank" rel="noopener noreferrer" data-i18n="contact_vk">Написать в ВК</a>
     </div>
     <h3 class="h3" data-reveal data-i18n="channels_title">Каналы</h3>
     <div class="chips" data-reveal>
       <a class="btn btn-glass-light" href="https://t.me/berezhny_dialog" target="_blank" rel="noopener noreferrer" data-i18n="channel_tg">Telegram-канал</a>
-      <a class="btn btn-glass-light" href="https://vk.ru/club240296520" target="_blank" rel="noopener noreferrer" data-i18n="channel_vk">VK-группа</a>
+      <a class="btn btn-glass-light" href="https://vk.ru/club240296520" target="_blank" rel="noopener noreferrer" data-i18n="channel_vk">ВК-группа</a>
     </div>
   </div>
 </section>

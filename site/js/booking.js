@@ -8,8 +8,7 @@
   var el = {
     banner: $('syncBanner'), month: $('monthLabel'), prev: $('prevMonth'), next: $('nextMonth'), daysHead: $('calDays'),
     cal: $('calendar'), slotsTitle: $('slotsTitle'), slots: $('slots'), pick: $('channelPick'), info: $('selectedInfo'),
-    err: $('formError'), note: $('channelNote'), tg: $('botTg'), vk: $('botVk'), max: $('botMax'),
-    contactVk: $('contactBotVk'), contactMax: $('contactBotMax'), section: $('booking'),
+    err: $('formError'), note: $('channelNote'), tg: $('botTg'), section: $('booking'),
     nextSlot: $('nextSlot'), formatChip: $('formatChip')
   };
   var S = { days: null, rev: 0, today: null, seq: 0, applied: 0, inflight: 0, fails: 0, lastOk: 0, view: null,
@@ -56,27 +55,22 @@
     return fetch('api/links.php', { cache: 'no-store', headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (d) {
-        S.links = { telegram: d.telegram || '', vk: d.vk || '', max: d.max || '' };
+        S.links = { telegram: d.telegram || '' };
         S.linksFailed = false;
-        if (el.contactVk && S.links.vk) { el.contactVk.href = S.links.vk; el.contactVk.hidden = false; }
-        if (el.contactMax && S.links.max) { el.contactMax.href = S.links.max; el.contactMax.hidden = false; }
         render();
       })
       .catch(function () {
         S.linksFailed = true;
         // Keep the Telegram button usable even if the link endpoint is down.
-        S.links = { telegram: el.tg ? (el.tg.getAttribute('href') || '') : '', vk: '', max: '' };
+        S.links = { telegram: el.tg ? (el.tg.getAttribute('href') || '') : '' };
         render();
       });
   }
 
   function channelUrl(channel) {
     if (!S.links || !S.links[channel] || !S.sel) return '';
-    // Telegram and MAX accept a start payload; VK community links cannot
-    // prefill a message, so VK opens the dialog without a preselected slot.
-    if (channel === 'telegram') return withStart(S.links.telegram, tgPayload(S.sel.date, S.sel.time, S.format));
-    if (channel === 'max') return withStart(S.links.max, tgPayload(S.sel.date, S.sel.time, S.format));
-    return S.links[channel];
+    // Telegram accepts a start payload with the preselected slot and format.
+    return withStart(S.links.telegram, tgPayload(S.sel.date, S.sel.time, S.format));
   }
 
   // ---------------------------------------------------------------- availability sync
@@ -144,7 +138,7 @@
     el.banner.textContent = st === 'loading' ? T('loading') : st === 'soft' ? T('stale') : st === 'hard' ? T('staleHard') : '';
     if (st === 'loading' && !S.days) { el.cal.textContent = ''; }
     if (!S.days || !S.view) return;
-    var sig = JSON.stringify([S.rev, lang(), st, S.view.y, S.view.m, S.view.date || '', S.sel, S.format, S.linksFailed, S.links ? S.links.telegram + '|' + S.links.vk + '|' + S.links.max : '']);
+    var sig = JSON.stringify([S.rev, lang(), st, S.view.y, S.view.m, S.view.date || '', S.sel, S.format, S.linksFailed, S.links ? S.links.telegram : '']);
     if (sig === S.renderSig) return;
     S.renderSig = sig;
     var focusKey = captureFocus();
@@ -241,8 +235,8 @@
     var selLoc = localTimeLabel(S.sel.date, S.sel.time);
     el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time + (selLoc ? ' · ' + selLoc : '') });
 
-    var urls = { telegram: channelUrl('telegram'), vk: channelUrl('vk'), max: channelUrl('max') };
-    var map = { telegram: el.tg, vk: el.vk, max: el.max };
+    var urls = { telegram: channelUrl('telegram') };
+    var map = { telegram: el.tg };
     Object.keys(map).forEach(function (channel) {
       var node = map[channel];
       if (!node) return;

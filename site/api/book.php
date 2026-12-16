@@ -11,5 +11,5 @@ if (!in_array($_SERVER['REQUEST_METHOD'] ?? '', ['POST', 'GET', 'HEAD'], true)) 
 send_json(410, [
     'ok' => false,
     'error' => 'booking_moved',
-    'message' => 'Website booking is disabled. Confirm the booking in the Telegram, VK or MAX bot: the selected time is re-checked there.',
+    'message' => 'Website booking is disabled. Confirm the booking in the Telegram bot: the selected time is re-checked there.',
 ]);
