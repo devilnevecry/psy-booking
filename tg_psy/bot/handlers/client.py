@@ -808,76 +808,46 @@ async def back_to_menu(callback: CallbackQuery) -> None:
 
 @router.message(F.photo)
 async def payment_photo(message: Message, bot: Bot) -> None:
-    """Payment screenshot: store the proof and ask an admin to review it."""
+    """Payment screenshot: forward to admin for manual review."""
     if message.from_user is None or not message.photo:
         return
     user = message.from_user
     db.upsert_user(DB_PATH, user.id, user.full_name)
-    file_id = message.photo[-1].file_id
-    try:
-        downloaded = await bot.download(file_id)
-        image_bytes = (
-            downloaded.getvalue()
-            if hasattr(downloaded, "getvalue")
-            else downloaded.read()
-        )
-    except Exception:  # noqa: BLE001 - tell the client to retry
-        await message.answer("Не удалось загрузить скриншот. Попробуйте отправить ещё раз.")
-        return
 
-    # Acknowledge immediately: OCR/submit can be slow, silence is the worst UX.
-    await message.answer("Скриншот получен, проверяю оплату…")
-    try:
-        result = payment.submit_payment_proof(
-            DB_PATH, "telegram", str(user.id), image_bytes, file_id=file_id
-        )
-    except Exception as exc:  # noqa: BLE001 - never leave the client in silence
-        logging.getLogger(__name__).warning(
-            "payment submit failed: %s", exc.__class__.__name__
-        )
-        await message.answer(
-            "Не удалось обработать скриншот. Попробуйте отправить ещё раз."
-        )
-        return
-    if result["status"] == "duplicate":
-        await message.answer(
-            "Этот скриншот уже был получен. Дождитесь подтверждения оплаты администратором."
-        )
-        return
-    if result["status"] != "ok":
+    # Immediate acknowledgment
+    await message.answer("Скриншот получен, отправляю администратору на проверку…")
+
+    booking = db.latest_awaiting_payment(DB_PATH, "telegram", str(message.from_user.id))
+    if not booking:
         await message.answer(
             "Сейчас нет записи, ожидающей оплаты. Скриншот можно будет отправить после записи."
         )
         return
-    booking = db.get_booking_full(DB_PATH, int(result["booking_id"])) or {}
-    stage_label = "Предоплата" if result["stage"] == "prepay" else "Остаток оплаты"
-    ocr_text = {True: "сумма найдена", False: "сумма не найдена", None: "OCR недоступен"}[
-        result["ocr_found"]
-    ]
+
+    stage_label = "Предоплата" if booking.get("payment_state") == "awaiting_prepay" else "Остаток оплаты"
     caption = (
         "💳 <b>Скриншот оплаты</b>\n\n"
-        f"Клиент: {user.full_name}\n"
-        f"Запись №{result['booking_id']}, "
-        f"{format_date_label(str(booking.get('date') or ''))} {booking.get('time') or ''}\n"
+        f"Клиент: {message.from_user.full_name}\n"
+        f"Запись #{booking['id']}, {format_date_label(booking['date'])} {booking['time']}\n"
         f"Этап: {stage_label}\n"
-        f"Сумма: {result['amount']} ₽\n"
-        f"OCR: {ocr_text}"
+        f"Сумма: {booking.get('payment_prepay_amount') or 0} ₽\n"
     )
     for admin_id in ADMIN_IDS:
         try:
             await bot.send_photo(
                 admin_id,
-                file_id,
+                message.photo[-1].file_id,
                 caption=caption,
                 parse_mode="HTML",
                 reply_markup=keyboards.payment_review_keyboard(
-                    int(result["booking_id"]), str(result["stage"])
+                    booking["id"], "prepay" if booking.get("payment_state") == "awaiting_prepay" else "final"
                 ),
             )
-        except Exception as exc:  # noqa: BLE001 - one admin failing is not fatal
+        except Exception as exc:  # noqa: BLE001
             logging.getLogger(__name__).warning(
                 "payment photo to admin failed: %s", exc.__class__.__name__
             )
+    await message.answer("Скриншот отправлен администратору на проверку. Ожидайте подтверждения.")
 
 
 # Registered last: free-form text that matched nothing above gets the menu
