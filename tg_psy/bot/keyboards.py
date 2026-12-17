@@ -11,7 +11,10 @@ def main_menu_keyboard() -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
     builder.button(text="Записаться")
     builder.button(text="Мои записи")
-    builder.adjust(2)
+    builder.button(text="ℹ️ Помощь")
+    builder.button(text="🔐 Приватность")
+    builder.button(text="🗑 Удалить данные")
+    builder.adjust(2, 3)
     return builder.as_markup(resize_keyboard=True, is_persistent=True)
 
 

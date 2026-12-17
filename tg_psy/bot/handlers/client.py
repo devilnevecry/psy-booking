@@ -398,6 +398,49 @@ async def show_my_bookings(message: Message) -> None:
     await message.answer(text, reply_markup=reply_markup)
 
 
+@router.message(F.text == "ℹ️ Помощь")
+async def show_help(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer(HELP_TEXT, reply_markup=keyboards.main_menu_keyboard())
+
+
+@router.message(F.text == "🔐 Приватность")
+async def show_privacy(message: Message) -> None:
+    await message.answer(
+        PRIVACY_TEXT,
+        parse_mode="HTML",
+        disable_web_page_preview=True,
+        reply_markup=keyboards.main_menu_keyboard(),
+    )
+
+
+@router.message(F.text == "🗑 Удалить данные")
+async def show_delete_me(message: Message) -> None:
+    if message.from_user is None:
+        return
+    user = db.get_user(DB_PATH, message.from_user.id)
+    if user is None:
+        await message.answer("ℹ️ В боте нет сохранённых данных, связанных с вашим профилем.")
+        return
+    bookings = db.get_user_bookings(DB_PATH, message.from_user.id)
+    active = [b for b in bookings if b["status"] == "active"]
+    warning = (
+        f"\n\n⚠️ Активных записей: {len(active)}. Они будут отменены."
+        if active
+        else ""
+    )
+    await message.answer(
+        "🗑 <b>Удаление данных</b>\n\n"
+        "Будут удалены имя профиля, Telegram ID, контакты и связанные записи; "
+        "история слотов сохранится без ваших персональных данных. "
+        "Уведомления администратору будут удалены или заменены нейтральным текстом, "
+        "если это позволяет Telegram."
+        f"{warning}\n\nПродолжить?",
+        reply_markup=keyboards.delete_me_keyboard(),
+        parse_mode="HTML",
+    )
+
+
 @router.callback_query(F.data.startswith("date|"))
 async def choose_date(callback: CallbackQuery) -> None:
     if not await _require_consent_callback(callback):
