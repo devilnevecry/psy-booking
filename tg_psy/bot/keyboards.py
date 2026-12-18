@@ -48,8 +48,9 @@ def format_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
     for code, label in FORMAT_LABELS.items():
         price = FORMAT_PRICES.get(code, FORMAT_PRICES["regular"])
         prepay = price // 2
+        short_label = label.replace("сессия", "").replace("консультация", "").strip()
         builder.button(
-            text=f"{label} — {price} ₽ (предоплата {prepay} ₽)",
+            text=f"{short_label} — {price}₽ (предопл. {prepay}₽)",
             callback_data=f"fmt|{date}|{time}|{code}",
         )
     builder.button(text="⬅️ Назад", callback_data=f"back|times|{date}")

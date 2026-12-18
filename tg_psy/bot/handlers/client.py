@@ -487,6 +487,22 @@ async def show_delete_me(message: Message) -> None:
 async def choose_date(callback: CallbackQuery) -> None:
     if not await _require_consent_callback(callback):
         return
+    
+    # Check for unpaid bookings early
+    if callback.from_user is not None:
+        existing_bookings = db.get_user_bookings(DB_PATH, callback.from_user.id)
+        unpaid_booking = next(
+            (b for b in existing_bookings 
+             if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+            None
+        )
+        if unpaid_booking:
+            await callback.answer(
+                f"У вас есть запись #{unpaid_booking['id']} с неоплаченной предоплатой. Оплатите или отмените её.",
+                show_alert=True
+            )
+            return
+    
     parts = callback.data.split("|") if callback.data else []
     if len(parts) != 2 or not _is_valid_date(parts[1]):
         await callback.answer("Некорректная дата", show_alert=True)
@@ -549,6 +565,22 @@ async def back_to_dates(callback: CallbackQuery) -> None:
 async def choose_time(callback: CallbackQuery) -> None:
     if not await _require_consent_callback(callback):
         return
+    
+    # Check for unpaid bookings early
+    if callback.from_user is not None:
+        existing_bookings = db.get_user_bookings(DB_PATH, callback.from_user.id)
+        unpaid_booking = next(
+            (b for b in existing_bookings 
+             if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+            None
+        )
+        if unpaid_booking:
+            await callback.answer(
+                f"У вас есть запись #{unpaid_booking['id']} с неоплаченной предоплатой. Оплатите или отмените её.",
+                show_alert=True
+            )
+            return
+    
     parts = callback.data.split("|") if callback.data else []
     if len(parts) != 3 or not _is_valid_date(parts[1]):
         await callback.answer("Некорректные данные", show_alert=True)
