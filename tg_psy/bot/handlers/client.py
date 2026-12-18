@@ -15,7 +15,7 @@ from aiogram.types import (
 )
 
 from bot import channel_flow, config, db, keyboards, payment, privacy
-from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, CONSENT_VERSION, DAYS_AHEAD, DB_PATH
+from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, CONSENT_VERSION, DAYS_AHEAD, DB_PATH, TELEGRAM_BOT_URL
 from bot.handlers import safe_send, safe_send_many, user_link
 from bot.slots import format_date_label, get_free_slots, is_slot_free, upcoming_dates
 
@@ -26,6 +26,15 @@ WELCOME_TEXT = (
     "Здесь вы можете выбрать удобное время и записаться на консультацию.\n"
     "Нажмите «Записаться», чтобы увидеть свободные слоты."
 )
+
+
+def welcome_keyboard() -> InlineKeyboardMarkup:
+    """Inline keyboard with useful links shown under the welcome message."""
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🌐 Сайт", url="https://juliaturbasova.ru")
+    builder.button(text="👤 Личный профиль", url="https://t.me/psycho_julia")
+    builder.adjust(2)
+    return builder.as_markup()
 
 CONSENT_TEXT = (
     "🔐 <b>Согласие на обработку персональных данных</b>\n\n"
@@ -184,7 +193,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
     if preset and message.from_user is not None:
         date, time, fmt = preset
         if not _has_consent(message.from_user.id):
-            await message.answer(WELCOME_TEXT, reply_markup=keyboards.main_menu_keyboard())
+            await message.answer(WELCOME_TEXT, reply_markup=welcome_keyboard())
             await _require_consent_message(message, resume=f"deep|{date}|{time}|{fmt or ''}")
             return
         if is_slot_free(DB_PATH, date, time):
@@ -204,7 +213,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         )
         return
 
-    await message.answer(WELCOME_TEXT, reply_markup=keyboards.main_menu_keyboard())
+    await message.answer(WELCOME_TEXT, reply_markup=welcome_keyboard())
     await _require_consent_message(message)
 
 
