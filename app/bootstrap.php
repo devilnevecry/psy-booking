@@ -23,7 +23,7 @@ function cfg(string $k, string $default = ''): string {
     return app_env()[$k] ?? $default;
 }
 date_default_timezone_set(cfg('SITE_TZ', 'Europe/Moscow'));
-const CONSENT_VERSION = 'consent-2026-12-16';
+const CONSENT_VERSION = 'consent-2026-12-18';
 
 function db(): PDO {
     static $pdo = null;
@@ -63,7 +63,9 @@ function hm_to_min(string $t): int { $p = explode(':', $t); return (int)$p[0] * 
 function slot_times(array $windows, int $sm, string $date, DateTime $now, int $lead): array {
     $today = $now->format('Y-m-d');
     if ($date < $today) return [];
-    $earliest = $date === $today ? ((int)$now->format('G') * 60 + (int)$now->format('i') + $lead) : null;
+    $cutoff = (clone $now)->modify("+$lead minutes");
+    if ($date < $cutoff->format('Y-m-d')) return [];
+    $earliest = $date === $cutoff->format('Y-m-d') ? hm_to_min($cutoff->format('H:i')) : null;
     $out = [];
     foreach ($windows as $w) {
         $s = hm_to_min($w['start']); $e = hm_to_min($w['end']);

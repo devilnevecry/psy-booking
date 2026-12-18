@@ -13,10 +13,10 @@
         { q: 'Как сильно это влияет на повседневную жизнь?', opts: ['Немного, но мешает', 'Заметно влияет на работу и сон', 'Сильно влияет почти каждый день'] },
         { q: 'Чего бы вы хотели от встреч?', opts: ['Спокойно разобраться', 'Лучше понять себя', 'Найти конкретные шаги'] }
       ],
-      resultTitle: 'Встречи могут стать хорошей опорой',
-      resultText: 'По вашим ответам поддержка психолога сейчас уместна: регулярные встречи помогают выстроить опоры и постепенно снижать напряжение.',
-      softTitle: 'Похоже, достаточно мягкой поддержки',
-      softText: 'Сейчас ситуация выглядит управляемой. Если захотите разобраться глубже — диагностическая встреча поможет понять, что именно вам нужно.',
+      resultTitle: 'Когда трудно справляться с нагрузкой',
+      resultText: 'Если напряжение мешает повседневной жизни, можно обсудить это со специалистом. Опрос не заменяет консультацию.',
+      softTitle: 'Что можно обсудить на встрече',
+      softText: 'Этот опрос помогает сформулировать запрос. На первой встрече можно обсудить, что вас беспокоит и какой поддержки вы хотите.',
       crisis: 'Если вам или кому-то рядом угрожает опасность, позвоните по единому номеру экстренных служб 112 (в России).',
       cta: 'Выбрать время',
       restart: 'Пройти ещё раз'
@@ -28,10 +28,10 @@
         { q: 'How much does it affect your daily life?', opts: ['A little, but it gets in the way', 'Noticeably affects work and sleep', 'Strongly affects almost every day'] },
         { q: 'What would you like from the sessions?', opts: ['To calmly sort things out', 'To understand myself better', 'To find concrete steps'] }
       ],
-      resultTitle: 'Sessions could be a good anchor',
-      resultText: 'Based on your answers, support from a psychologist makes sense now: regular sessions help build inner anchors and gradually reduce tension.',
-      softTitle: 'It looks like gentle support may be enough',
-      softText: 'Right now the situation seems manageable. If you want to look deeper, a diagnostic session can help clarify what you need.',
+      resultTitle: 'When coping feels difficult',
+      resultText: 'If stress affects your daily life, consider talking to a professional. This exercise cannot replace a consultation.',
+      softTitle: 'What to discuss in a session',
+      softText: 'This exercise can help you put your concerns into words. You can discuss them in a first session.',
       crisis: 'If you or someone near you is in danger, call your local emergency number (112 in Russia).',
       cta: 'Choose a time',
       restart: 'Take it again'
@@ -52,6 +52,13 @@
     return n;
   }
 
+  function showStep() {
+    render();
+    var heading = box.querySelector('h3');
+    heading.tabIndex = -1;
+    heading.focus();
+  }
+
   function render() {
     var c = copy();
     box.textContent = '';
@@ -68,7 +75,7 @@
       cta.href = '#booking';
       var restart = el('button', 'btn btn-glass-light', c.restart);
       restart.type = 'button';
-      restart.addEventListener('click', function () { step = 0; answers = []; render(); });
+      restart.addEventListener('click', function () { step = 0; answers = []; showStep(); });
       var row = el('div', 'cta-row');
       row.appendChild(cta);
       row.appendChild(restart);
@@ -87,7 +94,7 @@
       b.addEventListener('click', function () {
         answers[step] = i;
         step++;
-        render();
+        showStep();
       });
       opts.appendChild(b);
     });

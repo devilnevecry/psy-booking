@@ -194,7 +194,8 @@ def submit_payment_proof(
     text = ocr_extract(image_bytes)
     found = amount_found(text, int(amount))
 
-    db.mark_payment_submitted(path, int(booking["id"]), stage, proof_hash, file_id)
+    if not db.mark_payment_submitted(path, int(booking["id"]), stage, proof_hash, file_id):
+        return {"status": "no_booking"}
     return {
         "status": "ok",
         "booking_id": int(booking["id"]),
@@ -203,3 +204,32 @@ def submit_payment_proof(
         "ocr_found": found,
         "ocr_text_len": len(text or ""),
     }
+
+
+async def forward_proof(channel, result, image_bytes):
+    """Forward proof in memory. Reopen submission if no admin received it."""
+    from aiogram import Bot
+    from aiogram.types import BufferedInputFile
+    from bot.keyboards import payment_review_keyboard
+
+    booking_id, stage = result["booking_id"], result["stage"]
+    if config.ADMIN_IDS and config.BOT_TOKEN:
+        async with Bot(config.BOT_TOKEN).context() as bot:
+            delivered = False
+            for admin in config.ADMIN_IDS:
+                try:
+                    await bot.send_photo(
+                        admin, BufferedInputFile(image_bytes, filename="payment.jpg"),
+                        caption=f"{channel.upper()} · Запись №{booking_id} · {result['amount']} ₽ · "
+                                + ("Предоплата" if stage == "prepay" else "Остаток"),
+                        reply_markup=payment_review_keyboard(booking_id, stage),
+                    )
+                    delivered = True
+                except Exception:
+                    continue
+            if delivered:
+                return "Скриншот передан администратору. Дождитесь проверки."
+    booking = db.payment_booking(config.DB_PATH, booking_id)
+    if booking and booking["payment_state"] == stage + "_submitted":
+        db.mark_payment_rejected(config.DB_PATH, booking["id"], stage)
+    return "Не удалось доставить скриншот. Попробуйте ещё раз или напишите администратору."

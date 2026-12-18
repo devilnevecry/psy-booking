@@ -142,7 +142,7 @@ def test_bot_sees_website_client_name_and_contacts(path):
 
 def test_20_processes_race_for_one_slot_exactly_one_wins(path):
     _day(path)
-    with mp.Pool(10) as pool:
+    with mp.get_context("spawn").Pool(10) as pool:
         res = pool.map(_race, [(path, i) for i in range(20)])
     assert res.count("web-ok") == 1 and res.count("taken") == 19, res
     assert sqlite3.connect(path).execute("SELECT COUNT(*) FROM bookings WHERE status='active'").fetchone()[0] == 1
@@ -150,7 +150,7 @@ def test_20_processes_race_for_one_slot_exactly_one_wins(path):
 
 def test_mixed_telegram_and_website_race_exactly_one_wins(path):
     _day(path)
-    with mp.Pool(10) as pool:
+    with mp.get_context("spawn").Pool(10) as pool:
         a = pool.map_async(_race, [(path, i) for i in range(10)])
         b = pool.map_async(_tg_race, [(path, i) for i in range(10)])
         res = a.get() + b.get()

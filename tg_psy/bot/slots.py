@@ -49,36 +49,39 @@ def generate_possible_times(
     return times
 
 
-def get_free_slots(
-    path: str,
-    date: str,
-    now: datetime | None = None,
-) -> list[str]:
-    """Return free slots for a date, excluding booked, duplicate and past times."""
-    now = now or config.now_local()
-    earliest = None
-    if date == now.date().isoformat():
-        earliest = now.hour * 60 + now.minute + config.MIN_LEAD_MINUTES
-    booked_times = {
-        booking["time"] for booking in db.get_bookings_for_date(path, date)
-    }
+def available_times(windows, bookings, date, now, step, lead, fmt=None):
+    """Use a fixed start grid but reserve the entire half-open interval."""
+    from bot.ics import FORMAT_DURATIONS
 
-    free: list[str] = []
-    seen: set[str] = set()
-    for start, end in db.get_availability(path, date):
-        for slot in generate_possible_times(start, end, config.SLOT_MINUTES):
-            if slot in booked_times or slot in seen:
+    days = (date_cls.fromisoformat(date) - now.date()).days
+    if days < 0:
+        return []
+    earliest = now.hour * 60 + now.minute + lead - days * 1440
+    duration = FORMAT_DURATIONS.get(fmt, step)
+    busy = []
+    for booking in bookings:
+        start = _parse_time(booking["time"])
+        busy.append((start, start + FORMAT_DURATIONS.get(booking["format"], step)))
+    free = set()
+    for start, end in windows:
+        for slot in generate_possible_times(start, end, step):
+            minute = _parse_time(slot)
+            if minute <= earliest or minute + duration > _parse_time(end):
                 continue
-            if earliest is not None and _parse_time(slot) <= earliest:
-                continue  # already started / too close
-            seen.add(slot)
-            free.append(slot)
-
-    return free
+            if not any(a < minute + duration and minute < b for a, b in busy):
+                free.add(slot)
+    return sorted(free)
 
 
-def is_slot_free(path: str, date: str, time: str) -> bool:
-    return time in get_free_slots(path, date)
+def get_free_slots(path: str, date: str, now: datetime | None = None, *, fmt=None) -> list[str]:
+    return available_times(
+        db.get_availability(path, date), db.get_bookings_for_date(path, date),
+        date, now or config.now_local(), config.SLOT_MINUTES, config.MIN_LEAD_MINUTES, fmt,
+    )
+
+
+def is_slot_free(path: str, date: str, time: str, fmt=None) -> bool:
+    return time in get_free_slots(path, date, fmt=fmt)
 
 
 def format_date_label(iso_date: str) -> str:

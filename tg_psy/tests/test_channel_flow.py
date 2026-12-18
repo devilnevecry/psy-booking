@@ -227,13 +227,13 @@ def test_stale_pending_reschedule_cleared_by_book(path):
     channel_flow.handle(path, "vk", "42", "Тест", f"reschedule|{booking_id}")
     channel_flow.handle(path, "vk", "42", "Тест", "book")
 
-    reply = channel_flow.handle(path, "vk", "42", "Тест", f"time|{DATE}|11:00")[0]
+    reply = channel_flow.handle(path, "vk", "42", "Тест", f"time|{DATE}|12:00")[0]
     buttons = _buttons(reply)
     assert not any(b.startswith("confirm_reschedule|") for b in buttons)
-    assert f"fmt|{DATE}|11:00|regular" in buttons
+    assert f"fmt|{DATE}|12:00|regular" in buttons
 
-    channel_flow.handle(path, "vk", "42", "Тест", f"fmt|{DATE}|11:00|regular")
-    channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|11:00|regular")
+    channel_flow.handle(path, "vk", "42", "Тест", f"fmt|{DATE}|12:00|regular")
+    channel_flow.handle(path, "vk", "42", "Тест", f"confirm|{DATE}|12:00|regular")
     assert db.get_booking_full(path, booking_id)["status"] == "active"
     assert db.get_booking_full(path, booking_id)["time"] == "10:00"
 
@@ -255,6 +255,7 @@ def test_stale_pending_reschedule_cleared_by_menu(path):
 
 
 def test_reschedule_keeps_format_without_asking(path):
+    db.add_availability(path, DATE, "12:00", "13:30")
     booking_id = db.create_channel_booking(
         path, "vk", "42", DATE, "10:00", name="Тест",
         consent_version=config.CONSENT_VERSION, format="extended",

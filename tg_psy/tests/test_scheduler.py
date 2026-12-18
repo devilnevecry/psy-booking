@@ -39,7 +39,7 @@ def path(tmp_path, monkeypatch):
 def _booking(path, minutes=10):
     date, time = _slot(minutes)
     booking_id = db.create_channel_booking(
-        path, "telegram", "555", date, time, name="Тест", consent_version=config.CONSENT_VERSION
+        path, "telegram", "555", date, time, name="Тест", payment_state="paid", consent_version=config.CONSENT_VERSION
     )
     assert booking_id
     return booking_id
@@ -307,3 +307,20 @@ def test_waitlist_notification_queued_when_slot_frees(path):
     assert len(queued) == 1
     assert "Освободилось время" in queued[0]["text"]
     assert db.waitlist_due(path, "2100-01-01T00:00:00") == []
+
+
+def test_no_meeting_before_prepayment(path, monkeypatch):
+    date, time = _slot(10)
+    booking_id = db.create_channel_booking(path, "telegram", "42", date, time)
+    assert booking_id
+    calls = []
+
+    async def create(session, booking):
+        calls.append(booking["id"])
+
+    monkeypatch.setattr(scheduler, "_create_meeting", create)
+    _scan()
+    assert not calls
+    assert db.mark_payment_verified(path, booking_id, "prepay")
+    _scan()
+    assert calls == [booking_id]

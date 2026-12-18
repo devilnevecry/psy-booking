@@ -251,7 +251,7 @@ def test_erase_raises_on_database_error(tmp_path):
 def test_delete_channel_user_data_removes_waitlist_and_neutralises_events(path):
     active_id = db.create_channel_booking(
         path, "max", "55", DATE, "10:00", name="Секретное Имя",
-        consent_version="v1",
+        consent_version="v1", payment_state="paid",
     )
     old_id = db.create_channel_booking(
         path, "max", "55", DATE, "11:00", name="Секретное Имя",

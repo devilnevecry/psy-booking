@@ -116,6 +116,13 @@ def _photo_url(attachments: Any) -> str | None:
 async def _handle_payment_photo(
     session: aiohttp.ClientSession, peer_id: str, user_id: str, url: str
 ) -> None:
+    if not db.has_channel_consent(config.DB_PATH, "vk", user_id, config.CONSENT_VERSION):
+        await channels.send(
+            "vk", peer_id,
+            channel_flow.CONSENT_TEXT + "\nПосле согласия пришлите скриншот ещё раз.",
+            channel_flow.CONSENT_BUTTONS, session=session,
+        )
+        return
     image_bytes = b""
     try:
         async with session.get(url) as response:
@@ -126,7 +133,8 @@ async def _handle_payment_photo(
     if not image_bytes:
         text = "Не удалось загрузить скриншот. Пришлите скриншот оплаты ещё раз."
     else:
-        result = payment.submit_payment_proof(
+        result = await asyncio.to_thread(
+            payment.submit_payment_proof,
             config.DB_PATH, "vk", user_id, image_bytes
         )
         if result["status"] == "duplicate":
@@ -134,15 +142,7 @@ async def _handle_payment_photo(
         elif result["status"] != "ok":
             text = "Сейчас нет записи, ожидающей оплаты. Скриншот можно будет отправить после записи."
         else:
-            text = "Скриншот получен, проверяю оплату… Спасибо!"
-            db.add_admin_event(
-                config.DB_PATH,
-                "payment_proof",
-                "💳 <b>Скриншот оплаты (VK)</b>\n\n"
-                f"Запись №{result['booking_id']} · этап: {result['stage']} · "
-                f"сумма: {result['amount']} ₽ · OCR: {result['ocr_found']}",
-                booking_id=int(result["booking_id"]),
-            )
+            text = await payment.forward_proof("vk", result, image_bytes)
     try:
         await channels.send("vk", peer_id, text, session=session)
     except channels.ChannelError as exc:

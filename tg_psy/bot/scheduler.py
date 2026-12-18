@@ -402,6 +402,8 @@ async def _scan(bot: Bot, t_session, c_session) -> None:
                 )
 
     for booking in bookings:
+        if booking.get("payment_state") in ("awaiting_prepay", "prepay_submitted"):
+            continue
         start = _start(booking)
         if start is None:
             continue
@@ -472,7 +474,8 @@ async def _scan(bot: Bot, t_session, c_session) -> None:
 
     # 2. Deliver links for meetings that exist.
     for booking in db.meetings_to_notify(config.DB_PATH, now_ts=now_ts):
-        await _deliver_link(bot, c_session, booking)
+        if booking.get("payment_state") not in ("awaiting_prepay", "prepay_submitted"):
+            await _deliver_link(bot, c_session, booking)
 
 
 async def run(bot: Bot) -> None:

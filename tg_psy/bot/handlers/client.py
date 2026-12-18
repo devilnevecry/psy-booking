@@ -39,6 +39,8 @@ def welcome_keyboard() -> InlineKeyboardMarkup:
 
 CONSENT_TEXT = (
     "🔐 <b>Согласие на обработку персональных данных</b>\n\n"
+    "Скриншот оплаты передаётся администратору в Telegram для проверки. "
+    "В VK и MAX сумма также распознаётся автоматически, а хеш помогает выявить повторы.\n\n"
     "Для записи нужно ваше согласие. Что обрабатывается: имя, фамилия "
     "(если укажете), телефон и/или ссылку на соцсеть, дата и время "
     "консультации, язык, а также ваш Telegram ID и имя профиля.\n\n"
@@ -145,10 +147,10 @@ async def _require_consent_callback(
     return False
 
 
-def _dates_with_free_slots() -> list[tuple[str, str]]:
+def _dates_with_free_slots(fmt=None) -> list[tuple[str, str]]:
     dates: list[tuple[str, str]] = []
     for iso_date in upcoming_dates(DAYS_AHEAD):
-        if get_free_slots(DB_PATH, iso_date):
+        if get_free_slots(DB_PATH, iso_date, fmt=fmt):
             dates.append((iso_date, format_date_label(iso_date)))
     return dates
 
@@ -170,7 +172,7 @@ def _bookings_view(tg_id: int) -> tuple[str, InlineKeyboardMarkup]:
         )
 
     from datetime import datetime, date
-    today = date.today()
+    today = config.now_local().date()
     lines = ["📋 Ваши записи:", ""]
     for booking in bookings:
         label = format_date_label(booking["date"])
@@ -191,7 +193,7 @@ def _bookings_view(tg_id: int) -> tuple[str, InlineKeyboardMarkup]:
     return "\n".join(lines), keyboards.client_bookings_keyboard(bookings, today=today)
 
 
-def _parse_start_payload(text: str | None) -> tuple[str, str] | None:
+def _parse_start_payload(text: str | None) -> tuple[str, str, str | None] | None:
     """Parse the website deep link payload (shared with the channel flow)."""
     return channel_flow.parse_start_payload(text)
 
@@ -210,7 +212,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
             await message.answer(WELCOME_TEXT, reply_markup=welcome_keyboard())
             await _require_consent_message(message, resume=f"deep|{date}|{time}|{fmt or ''}")
             return
-        if is_slot_free(DB_PATH, date, time):
+        if is_slot_free(DB_PATH, date, time, fmt):
             fmt_line = f"📋 Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt in channel_flow.FORMAT_LABELS else ""
             await message.answer(
                 "Подтвердите запись:\n\n"
@@ -343,7 +345,7 @@ async def consent_choice(callback: CallbackQuery) -> None:
     if resume.startswith("deep|"):
         parts = resume.split("|")
         fmt = parts[3] if len(parts) == 4 and parts[3] in channel_flow.FORMAT_LABELS else None
-        if len(parts) in (3, 4) and _is_valid_date(parts[1]) and is_slot_free(DB_PATH, parts[1], parts[2]):
+        if len(parts) in (3, 4) and _is_valid_date(parts[1]) and is_slot_free(DB_PATH, parts[1], parts[2], fmt):
             fmt_line = f"📋 Формат сессии: {channel_flow.FORMAT_LABELS[fmt]}\n" if fmt else ""
             await _edit_message(
                 callback,
@@ -392,6 +394,17 @@ async def admin_access_denied(message: Message) -> None:
     await message.answer("⛔ У вас нет доступа к админ-панели.")
 
 
+def _unpaid_notice(booking):
+    state = booking["payment_state"]
+    if state.endswith("_submitted"):
+        instruction = "Дождитесь проверки платежа администратором."
+    elif state == "awaiting_final":
+        instruction = "После консультации оплатите остаток и пришлите скриншот."
+    else:
+        instruction = "Внесите предоплату или отмените запись."
+    return f"Запись №{booking['id']} · {format_date_label(booking['date'])}, {booking['time']}. {instruction}"
+
+
 @router.message(F.text == "Записаться")
 async def start_booking(message: Message, state: FSMContext) -> None:
     await state.clear()
@@ -405,15 +418,12 @@ async def start_booking(message: Message, state: FSMContext) -> None:
         existing_bookings = db.get_user_bookings(DB_PATH, message.from_user.id)
         unpaid_booking = next(
             (b for b in existing_bookings 
-             if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+             if b["status"] == "active" and b.get("payment_state") in db.UNPAID),
             None
         )
         if unpaid_booking:
             await message.answer(
-                f"⚠️ У вас уже есть активная запись #{unpaid_booking['id']} "
-                f"({format_date_label(unpaid_booking['date'])}, {unpaid_booking['time']}) "
-                "с неоплаченной предоплатой.\n\n"
-                "Оплатите её или отмените, прежде чем создавать новую запись.",
+                _unpaid_notice(unpaid_booking),
                 reply_markup=keyboards.client_bookings_keyboard(existing_bookings),
             )
             return
@@ -488,17 +498,16 @@ async def choose_date(callback: CallbackQuery) -> None:
     if not await _require_consent_callback(callback):
         return
     
-    # Check for unpaid bookings early
-    if callback.from_user is not None:
+    if not db.get_meta(DB_PATH, channel_flow.reschedule_key("telegram", str(callback.from_user.id))):
         existing_bookings = db.get_user_bookings(DB_PATH, callback.from_user.id)
         unpaid_booking = next(
             (b for b in existing_bookings 
-             if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+             if b["status"] == "active" and b.get("payment_state") in db.UNPAID),
             None
         )
         if unpaid_booking:
             await callback.answer(
-                f"У вас есть запись #{unpaid_booking['id']} с неоплаченной предоплатой. Оплатите или отмените её.",
+                _unpaid_notice(unpaid_booking),
                 show_alert=True
             )
             return
@@ -509,7 +518,7 @@ async def choose_date(callback: CallbackQuery) -> None:
         return
 
     date = parts[1]
-    times = get_free_slots(DB_PATH, date)
+    times = get_free_slots(DB_PATH, date, fmt=channel_flow.pending_format(DB_PATH, "telegram", str(callback.from_user.id)))
     if not times:
         await callback.answer("На эту дату свободных слотов нет", show_alert=True)
         return
@@ -533,7 +542,7 @@ async def back_to_times(callback: CallbackQuery) -> None:
         return
 
     date = parts[2]
-    times = get_free_slots(DB_PATH, date)
+    times = get_free_slots(DB_PATH, date, fmt=channel_flow.pending_format(DB_PATH, "telegram", str(callback.from_user.id)))
     if not times:
         await callback.answer("Свободных слотов нет", show_alert=True)
         return
@@ -566,17 +575,16 @@ async def choose_time(callback: CallbackQuery) -> None:
     if not await _require_consent_callback(callback):
         return
     
-    # Check for unpaid bookings early
-    if callback.from_user is not None:
+    if not db.get_meta(DB_PATH, channel_flow.reschedule_key("telegram", str(callback.from_user.id))):
         existing_bookings = db.get_user_bookings(DB_PATH, callback.from_user.id)
         unpaid_booking = next(
             (b for b in existing_bookings 
-             if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+             if b["status"] == "active" and b.get("payment_state") in db.UNPAID),
             None
         )
         if unpaid_booking:
             await callback.answer(
-                f"У вас есть запись #{unpaid_booking['id']} с неоплаченной предоплатой. Оплатите или отмените её.",
+                _unpaid_notice(unpaid_booking),
                 show_alert=True
             )
             return
@@ -595,7 +603,10 @@ async def choose_time(callback: CallbackQuery) -> None:
         DB_PATH, channel_flow.reschedule_key("telegram", str(callback.from_user.id))
     )
     if pending_reschedule and str(pending_reschedule).isdigit():
-        old = db.get_booking(DB_PATH, int(pending_reschedule))
+        old = db.get_booking_full(DB_PATH, int(pending_reschedule))
+        if old and not is_slot_free(DB_PATH, date, time, old["format"]):
+            await callback.answer("Для этой консультации недостаточно времени", show_alert=True)
+            return
         old_line = f"Было: {format_date_label(old['date'])}, {old['time']}\n" if old else ""
         await _edit_message(
             callback,
@@ -612,7 +623,7 @@ async def choose_time(callback: CallbackQuery) -> None:
         "📋 Выберите формат консультации:\n\n"
         f"📅 Дата: {format_date_label(date)}\n"
         f"🕘 Время: {time}",
-        keyboards.format_keyboard(date, time),
+        keyboards.format_keyboard(date, time, extended=is_slot_free(DB_PATH, date, time, "extended")),
     )
     await callback.answer()
 
@@ -627,7 +638,7 @@ async def choose_format(callback: CallbackQuery) -> None:
         return
 
     _, date, time, fmt = parts
-    if not is_slot_free(DB_PATH, date, time):
+    if not is_slot_free(DB_PATH, date, time, fmt):
         await callback.answer("Этот слот уже занят", show_alert=True)
         return
 
@@ -655,7 +666,7 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
     fmt = parts[3] if len(parts) == 4 and parts[3] in channel_flow.FORMAT_LABELS else None
     user = callback.from_user
 
-    if not is_slot_free(DB_PATH, date, time):
+    if not is_slot_free(DB_PATH, date, time, fmt):
         await callback.answer("Этот слот уже занят", show_alert=True)
         await _edit_message(
             callback,
@@ -668,17 +679,14 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
     existing_bookings = db.get_user_bookings(DB_PATH, user.id)
     unpaid_booking = next(
         (b for b in existing_bookings 
-         if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+         if b["status"] == "active" and b.get("payment_state") in db.UNPAID),
         None
     )
     if unpaid_booking:
-        await callback.answer("У вас уже есть запись с неоплаченной предоплатой", show_alert=True)
+        await callback.answer("У вас уже есть запись с незавершённой оплатой", show_alert=True)
         await _edit_message(
             callback,
-            f"⚠️ У вас уже есть активная запись #{unpaid_booking['id']} "
-            f"({format_date_label(unpaid_booking['date'])}, {unpaid_booking['time']}) "
-            "с неоплаченной предоплатой.\n\n"
-            "Оплатите её или отмените, прежде чем создавать новую запись.",
+            _unpaid_notice(unpaid_booking),
             keyboards.client_bookings_keyboard(existing_bookings),
         )
         return
@@ -690,6 +698,7 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         date,
         time,
         format=fmt,
+        require_window=True,
         payment_state="awaiting_prepay",
         payment_prepay_amount=payment.prepay_amount(fmt),
     )
@@ -698,17 +707,14 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         existing_bookings = db.get_user_bookings(DB_PATH, user.id)
         unpaid_booking = next(
             (b for b in existing_bookings 
-             if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+             if b["status"] == "active" and b.get("payment_state") in db.UNPAID),
             None
         )
         if unpaid_booking:
-            await callback.answer("У вас уже есть запись с неоплаченной предоплатой", show_alert=True)
+            await callback.answer("У вас уже есть запись с незавершённой оплатой", show_alert=True)
             await _edit_message(
                 callback,
-                f"⚠️ У вас уже есть активная запись #{unpaid_booking['id']} "
-                f"({format_date_label(unpaid_booking['date'])}, {unpaid_booking['time']}) "
-                "с неоплаченной предоплатой.\n\n"
-                "Оплатите её или отмените, прежде чем создавать новую запись.",
+                _unpaid_notice(unpaid_booking),
                 keyboards.client_bookings_keyboard(existing_bookings),
             )
         else:
@@ -729,7 +735,7 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         f"🕘 Время: {time}\n"
         f"{fmt_line}\n"
         f"{payment.payment_instructions(fmt)}\n\n"
-        "После проверки оплаты пришлём подтверждение и файл для календаря. "
+        "После проверки оплаты пришлём подтверждение. "
         "Если планы изменятся, перенесите или отмените запись в разделе «Мои записи».",
         InlineKeyboardMarkup(inline_keyboard=[]),
     )
@@ -777,7 +783,7 @@ async def start_reschedule(callback: CallbackQuery) -> None:
     await _edit_message(
         callback,
         f"📅 Выберите новую дату для записи {format_date_label(booking['date'])}, {booking['time']} (по Москве):",
-        keyboards.dates_keyboard(_dates_with_free_slots()),
+        keyboards.dates_keyboard(_dates_with_free_slots(booking["format"])),
     )
     await callback.answer()
 
@@ -800,7 +806,7 @@ async def confirm_reschedule(callback: CallbackQuery, bot: Bot) -> None:
         return
     old_id = int(pending)
     old = db.get_booking(DB_PATH, old_id)
-    new_id = db.reschedule_booking(DB_PATH, old_id, "telegram", str(user.id), date, time)
+    new_id = db.reschedule_booking(DB_PATH, old_id, "telegram", str(user.id), date, time, require_window=True)
     db.set_meta(DB_PATH, channel_flow.reschedule_key("telegram", str(user.id)), "")
     if new_id is None or old is None:
         await callback.answer("Этот слот уже занят", show_alert=True)
@@ -925,7 +931,7 @@ async def confirm_cancel_my_booking(callback: CallbackQuery, bot: Bot) -> None:
     # Check if booking is in the past
     from datetime import datetime, date
     booking_date = datetime.strptime(booking["date"], "%Y-%m-%d").date()
-    if booking_date < date.today():
+    if booking_date < config.now_local().date():
         await callback.answer("Нельзя отменить прошедшую запись", show_alert=True)
         return
 
@@ -985,6 +991,9 @@ async def payment_photo(message: Message, bot: Bot) -> None:
     user = message.from_user
     db.upsert_user(DB_PATH, user.id, user.full_name)
 
+    if not await _require_consent_message(message):
+        await message.answer("После согласия пришлите скриншот ещё раз.")
+        return
     # Immediate acknowledgment
     await message.answer("Скриншот получен, отправляю администратору на проверку…")
 
@@ -1003,6 +1012,7 @@ async def payment_photo(message: Message, bot: Bot) -> None:
         f"Этап: {stage_label}\n"
         f"Сумма: {booking.get('payment_prepay_amount') or 0} ₽\n"
     )
+    delivered = False
     for admin_id in ADMIN_IDS:
         try:
             await bot.send_photo(
@@ -1014,10 +1024,14 @@ async def payment_photo(message: Message, bot: Bot) -> None:
                     booking["id"], "prepay" if booking.get("payment_state") == "awaiting_prepay" else "final"
                 ),
             )
+            delivered = True
         except Exception as exc:  # noqa: BLE001
             logging.getLogger(__name__).warning(
                 "payment photo to admin failed: %s", exc.__class__.__name__
             )
+    if not delivered:
+        await message.answer("Не удалось доставить скриншот. Попробуйте ещё раз или свяжитесь с администратором.")
+        return
     await message.answer("Скриншот отправлен администратору на проверку. Ожидайте подтверждения.")
 
 

@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "name": "lead_crosses_midnight",
+      "now": "2026-12-20T23:50:00",
+      "date": "2026-12-21",
+      "slot_minutes": 60,
+      "lead_minutes": 60,
+      "windows": [{"start": "00:10", "end": "02:10"}],
+      "expected": ["01:10"]
+    },
+    {
       "name": "basic_two_windows",
       "now": "2026-12-20T09:30:00",
       "date": "2026-12-21",

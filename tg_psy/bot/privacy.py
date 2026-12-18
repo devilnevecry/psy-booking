@@ -163,7 +163,7 @@ def purge_telegram_pii(
                         meeting_url = NULL,
                         meeting_error = NULL,
                         link_error = NULL,
-                        pii_purged_at = ?
+                        proof_hash = NULL, proof_file_id = NULL, pii_purged_at = ?
                     WHERE id = ? AND pii_purged_at IS NULL
                     """,
                     (stamp, booking_id),

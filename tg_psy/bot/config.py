@@ -23,7 +23,7 @@ def _get_int(name: str, default: int) -> int:
 
 BOT_TOKEN: str = os.getenv("BOT_TOKEN", "").strip()
 
-CONSENT_VERSION: str = "consent-2026-12-16"
+CONSENT_VERSION: str = "consent-2026-12-18"
 
 
 def _get_int_list(name: str, default: tuple[int, ...] = ()) -> tuple[int, ...]:

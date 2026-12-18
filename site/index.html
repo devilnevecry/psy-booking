@@ -28,11 +28,11 @@
 <link rel="icon" href="images/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <link rel="preload" as="image" href="images/meadow-hero-1200.webp" imagesrcset="images/meadow-hero-750.webp 750w, images/meadow-hero-1200.webp 1200w, images/meadow-hero.webp 1920w" imagesizes="100vw" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=20261215g">
-<script defer src="js/i18n.js?v=20261216b"></script>
-<script defer src="js/app.js?v=20261215g"></script>
-<script defer src="js/booking.js?v=20261216d"></script>
-<script defer src="js/quiz.js?v=20261215a"></script>
+<link rel="stylesheet" href="css/style.css?v=20261218a">
+<script defer src="js/i18n.js?v=20261218a"></script>
+<script defer src="js/app.js?v=20261218a"></script>
+<script defer src="js/booking.js?v=20261218a"></script>
+<script defer src="js/quiz.js?v=20261218a"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -94,7 +94,7 @@
         {
           "@type": "Question",
           "name": "Как проходят консультации?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Консультации проходят только онлайн — видеозвонок в удобном для вас мессенджере. Из любой страны и города, из любой точки мира."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Консультации проходят онлайн в Яндекс Телемосте. Ссылка придёт в бот, через который вы записались."}
         },
         {
           "@type": "Question",
@@ -104,7 +104,7 @@
         {
           "@type": "Question",
           "name": "Когда нужно платить?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Оплата после сессии."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Для подтверждения записи внесите 50% стоимости. Остаток оплатите после консультации."}
         },
         {
           "@type": "Question",
@@ -210,7 +210,7 @@
         <a class="link" href="#booking" data-format="extended" data-i18n="book_this">Выбрать время</a>
       </article>
     </div>
-    <p class="note" data-i18n="pricing_note">Оплата после сессии.</p>
+    <p class="note" data-i18n="pricing_note">Для подтверждения записи внесите 50% стоимости. Остаток оплатите после консультации.</p>
   </div>
 </section>
 
@@ -260,7 +260,7 @@
     <ol class="steps">
       <li data-reveal><b>1</b><span data-i18n="step1">Выберите дату и время в календаре ниже.</span></li>
       <li data-reveal><b>2</b><span data-i18n="step2">Подтвердите запись в Telegram-боте и дайте согласие на обработку данных.</span></li>
-      <li data-reveal><b>3</b><span data-i18n="step3">Время закрепляется после подтверждения в боте. За 15 минут до начала бот пришлёт ссылку на видеовстречу. Оплата — после сессии.</span></li>
+      <li data-reveal><b>3</b><span data-i18n="step3">Время закрепляется после подтверждения в боте. За 15 минут до начала бот пришлёт ссылку на видеовстречу. Для подтверждения записи внесите 50% стоимости. Остаток оплатите после консультации.</span></li>
     </ol>
   </div>
 </section>
@@ -272,7 +272,7 @@
     <div id="quizBox" class="quiz card" data-reveal>
       <div class="quiz-progress" aria-hidden="true"><span id="quizBar"></span></div>
       <div id="quizStep" aria-live="polite"></div>
-      <noscript><p>Квиз требует включённого JavaScript. Записаться можно ниже — в календаре на этой странице или через Telegram-бота.</p></noscript>
+      <noscript><p>Для опроса и календаря нужен JavaScript. <a href="https://t.me/juliaturbasovabot">Записаться в Telegram</a>.</p></noscript>
     </div>
   </div>
 </section>
@@ -280,9 +280,9 @@
 <section id="faq" class="sec sec-cream">
   <div class="wrap narrow">
     <h2 class="h2" data-reveal data-i18n="faq_title">Частые вопросы</h2>
-    <details data-reveal><summary data-i18n="faq1_q">Как проходят консультации?</summary><p data-i18n="contacts_format">Консультации проходят только онлайн — видеозвонок в удобном для вас мессенджере. Из любой страны и города, из любой точки мира.</p></details>
+    <details data-reveal><summary data-i18n="faq1_q">Как проходят консультации?</summary><p data-i18n="contacts_format">Консультации проходят онлайн в Яндекс Телемосте. Ссылка придёт в бот, через который вы записались.</p></details>
     <details data-reveal><summary data-i18n="faq2_q">Сколько длится сессия и сколько она стоит?</summary><p data-i18n="faq2_a">Диагностическая консультация — 60 минут, 1000 ₽; регулярная сессия — 60 минут, 1500 ₽; расширенная — 80 минут, 2000 ₽.</p></details>
-    <details data-reveal><summary data-i18n="faq3_q">Когда нужно платить?</summary><p data-i18n="pricing_note">Оплата после сессии.</p></details>
+    <details data-reveal><summary data-i18n="faq3_q">Когда нужно платить?</summary><p data-i18n="pricing_note">Для подтверждения записи внесите 50% стоимости. Остаток оплатите после консультации.</p></details>
     <details data-reveal><summary data-i18n="faq_cancel_q">Можно ли отменить или перенести консультацию?</summary><p data-i18n="faq_cancel_a">Да. Отмена или перенос бесплатны, если вы сообщите не позднее чем за 24 часа до начала. Более поздние изменения согласуем индивидуально.</p></details>
     <details data-reveal><summary data-i18n="faq4_q">Как быстро вы ответите?</summary><p data-i18n="contacts_response">Отвечаю в течение дня</p></details>
     <details data-reveal><summary data-i18n="faq5_q">Это экстренная помощь?</summary><p data-i18n="faq5_a">Нет. Онлайн-консультации не заменяют экстренную помощь. Если вам или кому-то рядом угрожает опасность, позвоните по единому номеру экстренных служб 112 (в России) или обратитесь в местную экстренную службу.</p></details>

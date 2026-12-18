@@ -96,6 +96,7 @@ def main() -> int:
     check("seeded window present", seeded is not None)
     if seeded:
         date, by_time = seeded
+        check("80 minutes cannot overlap 11:00", "10:00" not in avail["extended"].get(date, []))
         check("seeded 10:00 free", by_time.get("10:00") is True, f"({date})")
         check("seeded 11:00 booked", by_time.get("11:00") is False, f"({date})")
 

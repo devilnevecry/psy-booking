@@ -65,7 +65,7 @@
     if (!menuOpen || e.target.closest('.nav')) return;
     setMenu(false);
   });
-  window.addEventListener('resize', function () { if (window.innerWidth > 760 && menuOpen) setMenu(false); });
+  window.addEventListener('resize', function () { if (window.innerWidth > 900 && menuOpen) setMenu(false); });
 
   // ---- cookies / analytics: nothing loads before an explicit choice ----------------
   var bar = $('#cookieBar'), YM_ID = 110825114;

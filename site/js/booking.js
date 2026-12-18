@@ -23,7 +23,24 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function key(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
   function human(dateKey) {
-    var p = dateKey.split('-'); return p[2] + ' ' + T('months')[+p[1] - 1].toLowerCase() + ' ' + p[0];
+    return new Intl.DateTimeFormat(lang() === 'en' ? 'en-GB' : 'ru-RU', {
+      day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+    }).format(new Date(dateKey + 'T00:00:00Z'));
+  }
+  function applyFormat() {
+    if (!S.source) return;
+    S.days = {};
+    Object.keys(S.source).forEach(function (date) {
+      S.days[date] = S.source[date].map(function (slot) {
+        return S.format === 'extended'
+          ? { t: slot.t, free: slot.free && (S.extended[date] || []).includes(slot.t) }
+          : slot;
+      });
+    });
+    if (S.view.date && !(S.days[S.view.date] || []).some(slot => slot.free)) S.view.date = null;
+    reconcileSelection();
+    render();
+    updateNextSlot();
   }
   function tgPayload(dateKey, time, fmt) {
     var payload = 'book_' + dateKey.replace(/-/g, '') + '_' + time.replace(':', '');
@@ -83,10 +100,10 @@
       .then(function (d) {
         if (!d || typeof d.rev !== 'number' || typeof d.days !== 'object') throw new Error('bad payload');
         if (seq < S.applied || d.rev < S.rev) return;
-        S.applied = seq; S.rev = d.rev; S.days = d.days; S.fails = 0; S.lastOk = Date.now();
+        S.applied = seq; S.rev = d.rev; S.source = d.days; S.extended = d.extended || {}; S.zone = d.tz || 'Europe/Moscow'; S.fails = 0; S.lastOk = Date.now();
         S.today = (d.serverTime || '').slice(0, 10) || S.today;
         if (!S.view) { var t = new Date(); S.view = { y: t.getFullYear(), m: t.getMonth() }; if (S.today) { S.view = { y: +S.today.slice(0, 4), m: +S.today.slice(5, 7) - 1 }; } }
-        reconcileSelection(); render(); updateNextSlot();
+        applyFormat();
       })
       .catch(function () { S.fails++; render(); })
       .then(function () { clearTimeout(to); S.inflight--; });
@@ -100,7 +117,7 @@
     clearTimeout(S.timer);
     var wait = Math.min(CFG.pollMs * Math.pow(2, Math.max(0, S.fails - 1)), CFG.maxBackoffMs);
     S.timer = setTimeout(function () {
-      if (!document.hidden && S.inView && !S.inflight) fetchAvailability('poll');
+      if (!document.hidden && (S.inView || (el.nextSlot && !el.nextSlot.hidden)) && !S.inflight) fetchAvailability('poll');
       else render();
       schedule();
     }, S.fails ? wait : CFG.pollMs);
@@ -109,7 +126,7 @@
 
   function staleness() {
     if (!S.lastOk) return S.fails >= CFG.staleSoftAfter ? 'hard' : 'loading';
-    if (Date.now() - S.lastOk > CFG.staleHardMs && S.fails > 0) return 'hard';
+    if (Date.now() - S.lastOk > CFG.staleHardMs) return 'hard';
     return S.fails >= CFG.staleSoftAfter ? 'soft' : 'ok';
   }
 
@@ -131,12 +148,17 @@
   }
   function render() {
     var st = staleness();
+    if (st === 'hard' && el.nextSlot) el.nextSlot.hidden = true;
     el.banner.hidden = st === 'ok';
     el.banner.className = 'banner' + (st === 'hard' ? ' banner-hard' : '');
     el.banner.textContent = st === 'loading' ? T('loading') : st === 'soft' ? T('stale') : st === 'hard' ? T('staleHard') : '';
+    if (S.view && S.today && S.view.y * 12 + S.view.m < +S.today.slice(0, 4) * 12 + +S.today.slice(5, 7) - 1) {
+      S.view = { y: +S.today.slice(0, 4), m: +S.today.slice(5, 7) - 1 };
+      S.sel = null;
+    }
     if (st === 'loading' && !S.days) { el.cal.textContent = ''; }
     if (!S.days || !S.view) return;
-    var sig = JSON.stringify([S.rev, lang(), st, S.view.y, S.view.m, S.view.date || '', S.sel, S.format, S.linksFailed, S.links ? S.links.telegram : '']);
+    var sig = JSON.stringify([S.rev, S.today, S.days, S.zone, lang(), st, S.view.y, S.view.m, S.view.date || '', S.sel, S.format, S.linksFailed, S.links ? S.links.telegram : '']);
     if (sig === S.renderSig) return;
     S.renderSig = sig;
     var focusKey = captureFocus();
@@ -155,6 +177,7 @@
       var k = key(y, m, d), list = S.days[k] || [], free = list.filter(function (s) { return s.free; }).length;
       var b = document.createElement('button'); b.type = 'button'; b.textContent = d; b.dataset.date = k;
       b.className = 'day' + (free ? ' has' : '') + (S.sel && S.sel.date === k ? ' sel' : '') + (S.view.date === k ? ' open' : '');
+      b.setAttribute('aria-pressed', String(S.view.date === k));
       b.disabled = !free || st === 'hard';
       b.setAttribute('aria-label', human(k) + (free ? '' : ' — ' + T('taken')));
       el.cal.appendChild(b);
@@ -165,13 +188,13 @@
   var animatedSlotsFor = null;
   function updateNextSlot() {
     var node = el.nextSlot;
-    if (!node) return;
+    if (!node || staleness() === 'hard') return;
     var dates = Object.keys(S.days || {}).sort();
     for (var i = 0; i < dates.length; i++) {
       var list = S.days[dates[i]] || [];
       for (var j = 0; j < list.length; j++) {
         if (list[j].free) {
-          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t });
+          node.textContent = T('next_free', { date: human(dates[i]), time: list[j].t }) + ' (' + S.zone + ')';
           node.hidden = false;
           return;
         }
@@ -189,7 +212,7 @@
   function renderSlots(st) {
     el.slots.textContent = '';
     var date = S.view && S.view.date;
-    if (!date) { el.slotsTitle.textContent = Object.keys(S.days || {}).length ? T('pick') : T('noDays'); }
+    if (!date) { el.slotsTitle.textContent = Object.values(S.days).some(list => list.some(slot => slot.free)) ? T('pick') : T('noDays'); }
     else {
       var list = S.days[date] || [], anyFree = list.some(function (s) { return s.free; });
       el.slotsTitle.textContent = anyFree ? T('slots') : T('full');
@@ -210,11 +233,11 @@
     renderPicker(st);
   }
   function renderPicker(st) {
-    el.pick.hidden = !S.sel;
+    el.pick.hidden = !S.sel || st === 'hard';
     if (!S.sel) return;
-    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time });
+    el.info.textContent = T('selected', { date: human(S.sel.date), time: S.sel.time }) + ' (' + S.zone + ')';
 
-    var urls = { telegram: channelUrl('telegram') };
+    var urls = { telegram: st === 'hard' ? '' : channelUrl('telegram') };
     var map = { telegram: el.tg };
     Object.keys(map).forEach(function (channel) {
       var node = map[channel];
@@ -232,6 +255,7 @@
   // ---------------------------------------------------------------- interaction
   el.cal.addEventListener('click', function (e) {
     var b = e.target.closest('button.day'); if (!b || b.disabled) return;
+    if (S.view.date !== b.dataset.date) S.sel = null;
     S.view.date = b.dataset.date; showNotice(''); render(); refreshNow('select');
     if (el.slots.getBoundingClientRect().top > el.cal.getBoundingClientRect().bottom) ensureVisible(el.slotsTitle);
   });
@@ -243,8 +267,8 @@
     ensureVisible(el.pick);
     refreshNow('select');
   });
-  el.prev.addEventListener('click', function () { S.view.m--; if (S.view.m < 0) { S.view.m = 11; S.view.y--; } S.view.date = null; render(); refreshNow('nav'); });
-  el.next.addEventListener('click', function () { S.view.m++; if (S.view.m > 11) { S.view.m = 0; S.view.y++; } S.view.date = null; render(); refreshNow('nav'); });
+  el.prev.addEventListener('click', function () { S.view.m--; if (S.view.m < 0) { S.view.m = 11; S.view.y--; } S.view.date = null; S.sel = null; render(); refreshNow('nav'); });
+  el.next.addEventListener('click', function () { S.view.m++; if (S.view.m > 11) { S.view.m = 0; S.view.y++; } S.view.date = null; S.sel = null; render(); refreshNow('nav'); });
 
   // ---------------------------------------------------------------- lifecycle
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshNow('visible'); });
@@ -253,9 +277,9 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) refreshNow('bfcache'); });
   document.addEventListener('langchange', function () { render(); updateNextSlot(); updateFormatChip(); });
   document.querySelectorAll('[data-format]').forEach(function (a) {
-    a.addEventListener('click', function () { S.format = a.dataset.format; updateFormatChip(); if (window.trackGoal) window.trackGoal('format_selected'); });
+    a.addEventListener('click', function () { S.format = a.dataset.format; updateFormatChip(); applyFormat(); if (window.trackGoal) window.trackGoal('format_selected'); });
   });
-  if (el.formatChip) el.formatChip.addEventListener('click', function () { S.format = null; updateFormatChip(); render(); });
+  if (el.formatChip) el.formatChip.addEventListener('click', function () { S.format = null; updateFormatChip(); applyFormat(); });
   if (el.tg) el.tg.addEventListener('click', function () { if (window.trackGoal) window.trackGoal('bot_click'); });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (en) {

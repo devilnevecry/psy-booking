@@ -3,9 +3,7 @@
 Usage:
     python3 tests/check_slots_contract.py [php_output.json]
 
-Computes the expected slots with bot.slots.generate_possible_times plus the
-documented earliest-filter semantics, asserts they match the fixture
-expectations, and (when given) compares the PHP slot_times() output.
+Runs the production availability calculation against the same fixtures.
 """
 
 import json
@@ -16,25 +14,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tg_psy"))
 
-from bot.slots import _parse_time, generate_possible_times  # noqa: E402
+from bot.slots import available_times  # noqa: E402
 
 
 def expected(case: dict) -> list[str]:
-    now = datetime.fromisoformat(case["now"])
-    today = now.date().isoformat()
-    date = case["date"]
-    if date < today:
-        return []
-    earliest = None
-    if date == today:
-        earliest = now.hour * 60 + now.minute + int(case["lead_minutes"])
-    found = set()
-    for w in case["windows"]:
-        for slot in generate_possible_times(w["start"], w["end"], int(case["slot_minutes"])):
-            if earliest is not None and _parse_time(slot) <= earliest:
-                continue
-            found.add(slot)
-    return sorted(found)
+    return available_times(
+        [(w["start"], w["end"]) for w in case["windows"]], [],
+        case["date"], datetime.fromisoformat(case["now"]),
+        int(case["slot_minutes"]), int(case["lead_minutes"]),
+    )
 
 
 def main() -> int:

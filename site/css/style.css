@@ -117,12 +117,12 @@ details p{margin:0 0 1.2rem}
 .dow{font-size:.78rem;font-weight:700;opacity:.75;padding:.3rem 0;min-width:0;overflow:hidden;text-overflow:clip}
 .day{aspect-ratio:1/1;min-width:0;min-height:0;width:100%;border-radius:50%;border:1px solid transparent;background:transparent;color:inherit;font:600 .95rem var(--font);cursor:pointer;opacity:.4;display:grid;place-items:center;padding:0;-webkit-tap-highlight-color:transparent}
 .day.has{opacity:1;background:rgba(255,253,246,.16);border-color:rgba(255,255,255,.3)}.day.has:hover{background:rgba(255,253,246,.3)}
-.day.open,.day.sel{background:var(--leaf);color:#14260f;border-color:var(--leaf);opacity:1}.day:disabled{cursor:default}
+.day.open{outline:2px solid var(--leaf);outline-offset:-2px}.day.sel{background:var(--leaf);color:#14260f;border-color:var(--leaf);opacity:1}.day:disabled{cursor:default}
 .slots-title{margin:0 0 .8rem;font-weight:700}
 .slots{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.2rem}
 .slot{min-height:44px;padding:.4rem 1.1rem;border-radius:99px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:inherit;font:700 1rem var(--font);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .slot:hover:not(:disabled){background:rgba(255,255,255,.28)}.slot.sel{background:var(--leaf);color:#14260f;border-color:var(--leaf)}
-.slot.taken{text-decoration:line-through;opacity:.5;cursor:not-allowed}
+.slot.taken{background:rgba(0,0,0,.28);opacity:.88;cursor:not-allowed}
 .form{display:grid;gap:.8rem}.selected{margin:0;font-weight:800;font-size:1.1rem}
 .channel-pick{display:flex;flex-direction:column;gap:.8rem;margin-top:.4rem}
 .bot-links{display:flex;flex-wrap:wrap;gap:.6rem}
@@ -169,6 +169,10 @@ details p{margin:0 0 1.2rem}
   details{padding:0 1.1rem}
   .plain{padding-left:1rem}
 
+}
+
+@media (max-width:900px){
+  .cal{width:min(100%,480px);margin-inline:auto}
   /* --- nav --- */
   .nav-wrap{padding:0 10px}
   .nav{width:100%;flex-wrap:wrap;border-radius:24px;padding:.35rem .4rem .35rem 1rem;gap:.35rem}
@@ -182,6 +186,9 @@ details p{margin:0 0 1.2rem}
   .lang{align-self:flex-start;margin:.3rem 0}
   .lang button{min-height:38px;padding:.4rem .8rem}
 
+}
+
+@media (max-width:760px){
   /* --- hero --- */
   .hero{min-height:100vh;min-height:100svh;align-items:flex-start;padding:calc(var(--navh) + 30px) 0 0}
   .hero::after{background:linear-gradient(180deg,rgba(14,40,24,.82) 0%,rgba(14,40,24,.45) 42%,rgba(14,40,24,.62) 100%)}

@@ -108,6 +108,7 @@ _WEB_COLUMNS = {
     "meeting_cancelled_at": "TEXT",
     "payment_state": "TEXT",
     "payment_prepay_amount": "INTEGER",
+    "replaced_by": "INTEGER",
     "proof_hash": "TEXT",
     "proof_file_id": "TEXT",
     "receipt_issued_at": "TEXT",
@@ -404,6 +405,43 @@ def get_availability(path: str, date: str) -> list[tuple[str, str]]:
         connection.close()
 
 
+def _can_reserve(connection, date, time, fmt, require_window):
+    from bot.slots import available_times
+
+    windows = connection.execute(
+        "SELECT start, end FROM availability WHERE date = ?", (date,)
+    ).fetchall()
+    busy = connection.execute(
+        "SELECT time, format FROM bookings WHERE date = ? AND status = 'active'", (date,)
+    ).fetchall()
+    if not require_window and not windows:
+        # Imports and historical records need no published schedule.
+        from bot.ics import FORMAT_DURATIONS
+        from bot.slots import _parse_time
+        start = _parse_time(time)
+        end = start + FORMAT_DURATIONS.get(fmt, config.SLOT_MINUTES)
+        return all(
+            _parse_time(row["time"]) >= end or
+            _parse_time(row["time"]) + FORMAT_DURATIONS.get(row["format"], config.SLOT_MINUTES) <= start
+            for row in busy
+        )
+    return time in available_times(
+        windows, busy, date, config.now_local(), config.SLOT_MINUTES, config.MIN_LEAD_MINUTES, fmt
+    )
+
+
+UNPAID = ("awaiting_prepay", "awaiting_final", "prepay_submitted", "final_submitted")
+
+
+def _has_debt(connection, channel, user_id):
+    return connection.execute(
+        """SELECT 1 FROM bookings WHERE status = 'active'
+           AND ((channel = ? AND channel_user_id = ?) OR (? = 'telegram' AND tg_id = ?))
+           AND payment_state IN (?, ?, ?, ?) LIMIT 1""",
+        (channel, str(user_id), channel, user_id, *UNPAID),
+    ).fetchone() is not None
+
+
 def create_booking(
     path: str,
     tg_id: int,
@@ -413,6 +451,7 @@ def create_booking(
     format: str | None = None,
     payment_state: str | None = None,
     payment_prepay_amount: int | None = None,
+    require_window: bool = False,
 ) -> int | None:
     """Create an active booking.
 
@@ -422,19 +461,11 @@ def create_booking(
     connection = _connect(path)
     try:
         with connection:
-            # Check for existing unpaid booking
-            existing = connection.execute(
-                """
-                SELECT id FROM bookings
-                WHERE tg_id = ? AND status = 'active'
-                  AND payment_state IN ('awaiting_prepay', 'awaiting_final')
-                LIMIT 1
-                """,
-                (tg_id,),
-            ).fetchone()
-            if existing:
+            connection.execute("BEGIN IMMEDIATE")
+            if _has_debt(connection, "telegram", tg_id):
                 return None
-            
+            if not _can_reserve(connection, date, time, format, require_window):
+                return None
             cursor = connection.execute(
                 """
                 INSERT INTO bookings
@@ -513,7 +544,7 @@ def get_booking(path: str, booking_id: int) -> dict[str, Any] | None:
             """
             SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                    COALESCE(u.name, b.client_name) AS name,
-                   b.source, b.phone, b.social, b.ref, b.pii_purged_at
+                   b.source, b.phone, b.social, b.ref, b.pii_purged_at, b.format, b.payment_state
             FROM bookings AS b
             LEFT JOIN users AS u ON u.tg_id = b.tg_id
             WHERE b.id = ?
@@ -533,7 +564,7 @@ def get_bookings_for_date(path: str, date: str) -> list[dict[str, Any]]:
             """
             SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                    COALESCE(u.name, b.client_name) AS name,
-                   b.source, b.phone, b.social, b.ref, b.pii_purged_at
+                   b.source, b.phone, b.social, b.ref, b.pii_purged_at, b.format, b.payment_state
             FROM bookings AS b
             LEFT JOIN users AS u ON u.tg_id = b.tg_id
             WHERE b.date = ? AND b.status = 'active'
@@ -554,7 +585,7 @@ def get_user_bookings(path: str, tg_id: int) -> list[dict[str, Any]]:
             """
             SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                    COALESCE(u.name, b.client_name) AS name,
-                   b.source, b.phone, b.social, b.ref, b.pii_purged_at
+                   b.source, b.phone, b.social, b.ref, b.pii_purged_at, b.format, b.payment_state
             FROM bookings AS b
             LEFT JOIN users AS u ON u.tg_id = b.tg_id
             WHERE b.tg_id = ?
@@ -576,7 +607,7 @@ def cancel_bookings_for_date(path: str, date: str) -> list[dict[str, Any]]:
                 """
                 SELECT b.id, b.tg_id, b.date, b.time, b.status, b.created_at,
                        COALESCE(u.name, b.client_name) AS name,
-                       b.source, b.phone, b.social, b.ref, b.pii_purged_at
+                       b.source, b.phone, b.social, b.ref, b.pii_purged_at, b.format, b.payment_state
                 FROM bookings AS b
                 LEFT JOIN users AS u ON u.tg_id = b.tg_id
                 WHERE b.date = ? AND b.status = 'active'
@@ -654,7 +685,7 @@ def erase_booking_pii(path: str, booking_id: int, now: datetime | None = None) -
                 SET tg_id = NULL, client_name = NULL, client_surname = NULL,
                     phone = NULL, social = NULL,
                     status = CASE WHEN status = 'active' THEN 'cancelled' ELSE status END,
-                    pii_purged_at = COALESCE(pii_purged_at, ?)
+                    proof_hash = NULL, proof_file_id = NULL, pii_purged_at = COALESCE(pii_purged_at, ?)
                 WHERE id = ?
                 """,
                 (stamp, booking_id),
@@ -692,7 +723,7 @@ def delete_telegram_user(path: str, tg_id: int, now: datetime | None = None) -> 
                     phone = NULL, social = NULL,
                     meeting_id = NULL, meeting_url = NULL,
                     meeting_error = NULL, link_error = NULL,
-                    pii_purged_at = COALESCE(pii_purged_at, ?)
+                    proof_hash = NULL, proof_file_id = NULL, pii_purged_at = COALESCE(pii_purged_at, ?)
                 WHERE tg_id = ?
                 """,
                 (stamp, tg_id),
@@ -925,6 +956,7 @@ def create_channel_booking(
     format: str | None = None,
     payment_state: str | None = None,
     payment_prepay_amount: int | None = None,
+    require_window: bool = False,
 ) -> int | None:
     """Reserve an active slot for any channel. ``None`` when the slot is taken.
 
@@ -935,6 +967,11 @@ def create_channel_booking(
     connection = _connect(path)
     try:
         with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if _has_debt(connection, channel, user_id):
+                return None
+            if not _can_reserve(connection, date, time, format, require_window):
+                return None
             cursor = connection.execute(
                 """
                 INSERT INTO bookings
@@ -1335,7 +1372,7 @@ def delete_channel_user_data(
             connection.execute(
                 "UPDATE bookings SET status = 'cancelled', client_name = NULL, "
                 "client_surname = NULL, phone = NULL, social = NULL, "
-                "pii_purged_at = COALESCE(pii_purged_at, ?) "
+                "proof_hash = NULL, proof_file_id = NULL, pii_purged_at = COALESCE(pii_purged_at, ?) "
                 "WHERE channel = ? AND channel_user_id = ? AND status = 'active'",
                 (stamp, channel, str(user_id)),
             )
@@ -1343,7 +1380,7 @@ def delete_channel_user_data(
                 "UPDATE bookings SET client_name = NULL, client_surname = NULL, "
                 "phone = NULL, social = NULL, meeting_id = NULL, meeting_url = NULL, "
                 "meeting_error = NULL, link_error = NULL, "
-                "pii_purged_at = COALESCE(pii_purged_at, ?) "
+                "proof_hash = NULL, proof_file_id = NULL, pii_purged_at = COALESCE(pii_purged_at, ?) "
                 "WHERE channel = ? AND channel_user_id = ?",
                 (stamp, channel, str(user_id)),
             )
@@ -1433,6 +1470,7 @@ def reschedule_booking(
     new_time: str,
     *,
     format: str | None = None,
+    require_window: bool = False,
 ) -> int | None:
     """Atomically cancel ``booking_id`` and create its replacement.
 
@@ -1443,6 +1481,7 @@ def reschedule_booking(
     connection = _connect(path)
     try:
         with connection:
+            connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT * FROM bookings WHERE id = ?", (booking_id,)
             ).fetchone()
@@ -1458,6 +1497,10 @@ def reschedule_booking(
                 (booking_id,),
             )
             if cancelled.rowcount == 0:
+                return None
+            fmt = format if format is not None else row["format"]
+            if not _can_reserve(connection, new_date, new_time, fmt, require_window):
+                connection.rollback()
                 return None
             cursor = connection.execute(
                 """
@@ -1486,6 +1529,13 @@ def reschedule_booking(
                     format if format is not None else row["format"],
                 ),
             )
+            connection.execute(
+                """UPDATE bookings SET payment_state=?, payment_prepay_amount=?,
+                   proof_hash=?, proof_file_id=?, receipt_issued_at=? WHERE id=?""",
+                (row["payment_state"], row["payment_prepay_amount"], row["proof_hash"],
+                 row["proof_file_id"], row["receipt_issued_at"], cursor.lastrowid),
+            )
+            connection.execute("UPDATE bookings SET replaced_by=?, proof_hash=NULL, proof_file_id=NULL WHERE id=?", (cursor.lastrowid, booking_id))
             return int(cursor.lastrowid)
     except sqlite3.IntegrityError:
         return None
@@ -1613,42 +1663,53 @@ def payment_proof_exists(path: str, proof_hash: str) -> bool:
         connection.close()
 
 
-def _set_payment_state(path: str, booking_id: int, state: str) -> None:
+def payment_booking(path, booking_id):
+    """Review buttons may refer to an appointment moved since submission."""
+    row = get_booking_full(path, booking_id)
+    while row and row["replaced_by"]:
+        row = get_booking_full(path, row["replaced_by"])
+    return row
+
+
+def _review_payment(path, booking_id, stage, accepted):
+    waiting = "awaiting_" + stage
+    state = ("awaiting_final" if stage == "prepay" else "paid") if accepted else waiting
     connection = _connect(path)
     try:
         with connection:
-            connection.execute(
-                "UPDATE bookings SET payment_state = ? WHERE id = ?",
-                (state, booking_id),
-            )
+            return connection.execute(
+                """UPDATE bookings SET payment_state=?,
+                   proof_hash=CASE WHEN ? THEN proof_hash ELSE NULL END,
+                   proof_file_id=CASE WHEN ? THEN proof_file_id ELSE NULL END
+                   WHERE id=? AND status='active' AND payment_state IN (?, ?)""",
+                (state, accepted, accepted, booking_id, waiting, stage + "_submitted"),
+            ).rowcount == 1
     finally:
         connection.close()
 
 
 def mark_payment_submitted(
     path: str, booking_id: int, stage: str, proof_hash: str, file_id: str | None
-) -> None:
+) -> bool:
     state = "prepay_submitted" if stage == "prepay" else "final_submitted"
     connection = _connect(path)
     try:
         with connection:
-            connection.execute(
+            return connection.execute(
                 "UPDATE bookings SET payment_state = ?, proof_hash = ?, proof_file_id = ? "
-                "WHERE id = ?",
-                (state, proof_hash, file_id, booking_id),
-            )
+                "WHERE id = ? AND status = 'active' AND payment_state = ?",
+                (state, proof_hash, file_id, booking_id, "awaiting_" + stage),
+            ).rowcount == 1
     finally:
         connection.close()
 
 
-def mark_payment_verified(path: str, booking_id: int, stage: str) -> None:
-    _set_payment_state(path, booking_id, "awaiting_final" if stage == "prepay" else "paid")
+def mark_payment_verified(path: str, booking_id: int, stage: str) -> bool:
+    return _review_payment(path, booking_id, stage, True)
 
 
-def mark_payment_rejected(path: str, booking_id: int, stage: str) -> None:
-    _set_payment_state(
-        path, booking_id, "awaiting_prepay" if stage == "prepay" else "awaiting_final"
-    )
+def mark_payment_rejected(path: str, booking_id: int, stage: str) -> bool:
+    return _review_payment(path, booking_id, stage, False)
 
 
 def mark_receipt_issued(path: str, booking_id: int) -> None:

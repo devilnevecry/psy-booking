@@ -40,12 +40,14 @@ def times_keyboard(date: str, times: Sequence[str]) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def format_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
+def format_keyboard(date: str, time: str, *, extended=True) -> InlineKeyboardMarkup:
     from bot.channel_flow import FORMAT_LABELS
     from bot.payment import FORMAT_PRICES
 
     builder = InlineKeyboardBuilder()
     for code, label in FORMAT_LABELS.items():
+        if code == "extended" and not extended:
+            continue
         price = FORMAT_PRICES.get(code, FORMAT_PRICES["regular"])
         prepay = price // 2
         short_label = label.replace("сессия", "").replace("консультация", "").strip()

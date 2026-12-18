@@ -790,7 +790,9 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer("Некорректные данные", show_alert=True)
         return
     booking_id, stage = parsed
-    booking = db.get_booking_full(DB_PATH, booking_id)
+    booking = db.payment_booking(DB_PATH, booking_id)
+    if booking:
+        booking_id = booking["id"]
     
     # Allow confirming from both awaiting_prepay (manual admin confirm) and prepay_submitted (after screenshot)
     if stage == "prepay":
@@ -802,7 +804,9 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer("Статус оплаты уже изменился — обновите сообщение", show_alert=True)
         return
 
-    db.mark_payment_verified(DB_PATH, booking_id, stage)
+    if not db.mark_payment_verified(DB_PATH, booking_id, stage):
+        await callback.answer("Статус записи изменился. Обновите сообщение.", show_alert=True)
+        return
     await callback.answer("✅ Оплата подтверждена, уведомление отправлено клиенту")
     if callback.message is not None:
         try:
@@ -882,7 +886,9 @@ async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer("Некорректные данные", show_alert=True)
         return
     booking_id, stage = parsed
-    booking = db.get_booking_full(DB_PATH, booking_id)
+    booking = db.payment_booking(DB_PATH, booking_id)
+    if booking:
+        booking_id = booking["id"]
     
     # Allow rejection from awaiting_* states (Telegram) and submitted states (VK/MAX)
     if stage == "prepay":
@@ -894,7 +900,9 @@ async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer("Скриншот ещё не был отправлен — отклонять нечего", show_alert=True)
         return
 
-    db.mark_payment_rejected(DB_PATH, booking_id, stage)
+    if not db.mark_payment_rejected(DB_PATH, booking_id, stage):
+        await callback.answer("Статус записи изменился. Обновите сообщение.", show_alert=True)
+        return
     await callback.answer("Скриншот отклонён")
     if callback.message is not None:
         try:
@@ -923,7 +931,9 @@ async def receipt_issued(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer("Некорректные данные", show_alert=True)
         return
     booking_id = int(parts[1])
-    booking = db.get_booking_full(DB_PATH, booking_id)
+    booking = db.payment_booking(DB_PATH, booking_id)
+    if booking:
+        booking_id = booking["id"]
     if booking is None or booking.get("receipt_issued_at"):
         await callback.answer("Чек уже отмечен", show_alert=True)
         return

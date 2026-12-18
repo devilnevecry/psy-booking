@@ -23,7 +23,7 @@ def _future(days=2):
 
 def test_reschedule_moves_booking_and_preserves_format(path):
     date = _future()
-    db.add_availability(path, date, "10:00", "13:00")
+    db.add_availability(path, date, "10:00", "13:30")
     old_id = db.create_channel_booking(
         path, "vk", "42", date, "10:00", name="Тест", format="extended",
         consent_version=config.CONSENT_VERSION,
