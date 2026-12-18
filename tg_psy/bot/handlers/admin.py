@@ -884,11 +884,11 @@ async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
     booking_id, stage = parsed
     booking = db.get_booking_full(DB_PATH, booking_id)
     
-    # Rejection only makes sense if user sent a screenshot (submitted state)
+    # Allow rejection from awaiting_* states (Telegram) and submitted states (VK/MAX)
     if stage == "prepay":
-        valid_states = ["prepay_submitted"]
+        valid_states = ["awaiting_prepay", "prepay_submitted"]
     else:
-        valid_states = ["final_submitted"]
+        valid_states = ["awaiting_final", "final_submitted"]
     
     if booking is None or booking.get("payment_state") not in valid_states:
         await callback.answer("Скриншот ещё не был отправлен — отклонять нечего", show_alert=True)
