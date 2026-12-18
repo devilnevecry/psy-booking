@@ -813,8 +813,8 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
             "✅ <b>Оплата подтверждена — вы записаны!</b>\n\n"
             f"📅 {format_date_label(booking['date'])}, {booking['time']} (время по Москве)\n"
             f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия (60 минут)')}\n\n"
-            f"Остаток {remaining} ₽ — оплатите после сессии, реквизиты те же.\n"
-            "📅 Файл ниже можно добавить в календарь, чтобы не забыть встречу."
+            f"💳 Остаток {remaining} ₽ оплатите после сессии по тем же реквизитам, что и предоплату.\n"
+            "📎 Файл добавит встречу в календарь, чтобы вы её не пропустили."
         )
         # Send ICS for Telegram channel
         sent = False
@@ -830,7 +830,7 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
                 "✅ Оплата подтверждена — вы записаны!\n\n"
                 f"📅 {format_date_label(booking['date'])}, {booking['time']} (время по Москве)\n"
                 f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия (60 минут)')}\n\n"
-                f"Остаток {remaining} ₽ — оплатите после сессии, реквизиты те же:\n"
+                f"💳 Остаток {remaining} ₽ оплатите после сессии по тем же реквизитам, что и предоплату:\n"
                 f"{payment._details_text()}\n"
                 "Пришлите скриншот оплаты сюда же.",
             )
