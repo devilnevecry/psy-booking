@@ -13,6 +13,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
 )
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot import channel_flow, config, db, keyboards, payment, privacy
 from bot.config import ADMIN_IDS, BOT_RETENTION_DAYS, CONSENT_VERSION, DAYS_AHEAD, DB_PATH, TELEGRAM_BOT_URL
@@ -172,7 +173,7 @@ def _bookings_view(tg_id: int) -> tuple[str, InlineKeyboardMarkup]:
     for booking in bookings:
         status = "✅ активна" if booking["status"] == "active" else "❌ отменена"
         label = format_date_label(booking["date"])
-        lines.append(f"• {label}, {booking['time']} — {status}")
+        lines.append(f"• {label}, {booking['time']} (по Москве) — {status}")
 
     return "\n".join(lines), keyboards.client_bookings_keyboard(bookings)
 
@@ -674,7 +675,7 @@ async def start_reschedule(callback: CallbackQuery) -> None:
     )
     await _edit_message(
         callback,
-        f"📅 Выберите новую дату для записи {format_date_label(booking['date'])}, {booking['time']}:",
+        f"📅 Выберите новую дату для записи {format_date_label(booking['date'])}, {booking['time']} (по Москве):",
         keyboards.dates_keyboard(_dates_with_free_slots()),
     )
     await callback.answer()
@@ -759,7 +760,7 @@ async def cancel_my_booking(callback: CallbackQuery) -> None:
         callback,
         "Отменить запись?\n\n"
         f"📅 Дата: {format_date_label(booking['date'])}\n"
-        f"🕘 Время: {booking['time']}",
+        f"🕘 Время: {booking['time']} (по Москве)",
         keyboards.cancel_confirm_keyboard(booking_id),
     )
     await callback.answer()
@@ -838,7 +839,7 @@ async def confirm_cancel_my_booking(callback: CallbackQuery, bot: Bot) -> None:
         f"{'@' + callback.from_user.username if callback.from_user.username else 'не указан'}\n"
         f"Telegram ID: {callback.from_user.id}\n"
         f"Дата: {label} ({booking['date']})\n"
-        f"Время: {booking['time']}\n"
+        f"Время: {booking['time']} (по Москве)\n"
         f"Запись №{booking_id}",
         parse_mode="HTML",
         booking_id=booking_id,
@@ -880,7 +881,7 @@ async def payment_photo(message: Message, bot: Bot) -> None:
     caption = (
         "💳 <b>Скриншот оплаты</b>\n\n"
         f"Клиент: {message.from_user.full_name}\n"
-        f"Запись #{booking['id']}, {format_date_label(booking['date'])} {booking['time']}\n"
+        f"Запись #{booking['id']}, {format_date_label(booking['date'])} {booking['time']} (по Москве)\n"
         f"Этап: {stage_label}\n"
         f"Сумма: {booking.get('payment_prepay_amount') or 0} ₽\n"
     )

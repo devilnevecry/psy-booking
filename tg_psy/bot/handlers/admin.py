@@ -783,7 +783,7 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
     booking = db.get_booking_full(DB_PATH, booking_id)
     expected = "prepay_submitted" if stage == "prepay" else "final_submitted"
     if booking is None or booking.get("payment_state") != expected:
-        await callback.answer("Состояние оплаты изменилось", show_alert=True)
+        await callback.answer("Статус оплаты уже изменился — обновите сообщение", show_alert=True)
         return
 
     db.mark_payment_verified(DB_PATH, booking_id, stage)
@@ -791,53 +791,59 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
     if callback.message is not None:
         try:
             await callback.message.edit_reply_markup(reply_markup=None)
-        except Exception:  # noqa: BLE001 - already replied/edited elsewhere
+        except Exception:  # noqa: BLE001
             pass
 
     if stage == "prepay":
         fmt = booking.get("format")
         fmt_labels = {
-            "diag": "Диагностическая консультация",
-            "regular": "Регулярная сессия",
-            "extended": "Расширенная сессия",
+            "diag": "Диагностическая консультация (60 минут)",
+            "regular": "Регулярная сессия (60 минут)",
+            "extended": "Расширенная сессия (80 минут)",
         }
         total = payment.FORMAT_PRICES.get(fmt or "", payment.FORMAT_PRICES["regular"])
         remaining = total - total // 2
         caption = (
             "✅ <b>Предоплата подтверждена — вы записаны!</b>\n\n"
-            f"📅 {format_date_label(booking['date'])}, {booking['time']} (по Москве)\n"
-            f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия')}\n\n"
+            f"📅 {format_date_label(booking['date'])}, {booking['time']} (время по Москве)\n"
+            f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия (60 минут)')}\n\n"
             f"Остаток {remaining} ₽ — после сессии, реквизиты те же: "
             "пришлите скриншот оплаты сюда же.\n"
             "📅 Файл ниже можно добавить в календарь телефона."
         )
+        # Send ICS for Telegram channel
         sent = False
         if booking.get("channel") == "telegram" and booking.get("tg_id"):
             sent = await ics.send_booking_ics(
                 bot, int(booking["tg_id"]), booking, caption=caption
             )
+        # For other channels, send text notification (ICS not supported via bot for web/VK/MAX)
         if not sent:
             await _notify_payment_client(
                 bot,
                 booking,
-                "✅ Предоплата подтверждена — вы записаны! "
-                + payment.final_instructions(booking.get("format")),
+                "✅ Предоплата подтверждена — вы записаны!\n\n"
+                f"📅 {format_date_label(booking['date'])}, {booking['time']} (время по Москве)\n"
+                f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия (60 минут)')}\n\n"
+                f"Остаток {remaining} ₽ — после сессии, реквизиты те же: "
+                f"{payment._details_text()}\n"
+                "Пришлите скриншот оплаты сюда же.",
             )
         return
 
     await _notify_payment_client(bot, booking, "✅ Оплата подтверждена полностью. Спасибо!")
     fmt = booking.get("format")
     fmt_labels = {
-        "diag": "Диагностическая консультация",
-        "regular": "Регулярная сессия",
-        "extended": "Расширенная сессия",
+        "diag": "Диагностическая консультация (60 минут)",
+        "regular": "Регулярная сессия (60 минут)",
+        "extended": "Расширенная сессия (80 минут)",
     }
     total = payment.FORMAT_PRICES.get(fmt or "", payment.FORMAT_PRICES["regular"])
     package = (
         "🧾 <b>Оплата завершена — сформируйте чек в «Мой налог»</b>\n\n"
         f"Клиент: {client_label(booking)}\n"
-        f"Запись №{booking_id}, {format_date_label(booking['date'])} {booking['time']}\n"
-        f"Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия')}\n"
+        f"Запись №{booking_id}, {format_date_label(booking['date'])} {booking['time']} (время по Москве)\n"
+        f"Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия (60 минут)')}\n"
         f"Сумма итого: {total} ₽"
     )
     for admin_id in ADMIN_IDS:
@@ -864,7 +870,7 @@ async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
     booking = db.get_booking_full(DB_PATH, booking_id)
     expected = "prepay_submitted" if stage == "prepay" else "final_submitted"
     if booking is None or booking.get("payment_state") != expected:
-        await callback.answer("Состояние оплаты изменилось", show_alert=True)
+        await callback.answer("Статус оплаты уже изменился — обновите сообщение", show_alert=True)
         return
 
     db.mark_payment_rejected(DB_PATH, booking_id, stage)
@@ -874,11 +880,18 @@ async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
             await callback.message.edit_reply_markup(reply_markup=None)
         except Exception:  # noqa: BLE001
             pass
+    stage_label = "предоплаты" if stage == "prepay" else "оплаты остатка"
     await _notify_payment_client(
         bot,
         booking,
-        "Скрин оплаты не читается или сумма не найдена. "
-        "Пришлите, пожалуйста, скриншот ещё раз.",
+        f"❌ Скриншот {stage_label} не принят.\n\n"
+        "Не удалось распознать сумму или реквизиты на изображении.\n"
+        "Пожалуйста, пришлите чёткий скриншот оплаты ещё раз.\n\n"
+        "Убедитесь, что на скриншоте видно:\n"
+        "• Сумма перевода\n"
+        "• Реквизиты получателя\n"
+        "• Дата и время операции\n"
+        "• Статус «Успешно»",
     )
 
 

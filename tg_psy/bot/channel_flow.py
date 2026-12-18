@@ -451,7 +451,7 @@ def _my_bookings(path: str, channel: str, user_id: str) -> Reply:
     lines = ["📋 Ваши записи:", ""]
     rows: list[list[Button]] = []
     for booking in bookings:
-        lines.append(f"• {format_date_label(booking['date'])}, {booking['time']}")
+        lines.append(f"• {format_date_label(booking['date'])}, {booking['time']} (по Москве)")
         if booking.get("meeting_url"):
             rows.append([
                 {
@@ -461,11 +461,11 @@ def _my_bookings(path: str, channel: str, user_id: str) -> Reply:
             ])
         rows.append([
             {
-                "label": f"📅 Перенести {format_date_label(booking['date'])} {booking['time']}",
+                "label": f"📅 Перенести {format_date_label(booking['date'])} {booking['time']} (по Москве)",
                 "payload": f"reschedule|{booking['id']}",
             },
             {
-                "label": f"❌ Отменить {format_date_label(booking['date'])} {booking['time']}",
+                "label": f"❌ Отменить {format_date_label(booking['date'])} {booking['time']} (по Москве)",
                 "payload": f"cancel|{booking['id']}",
                 "color": "negative",
             },
@@ -482,7 +482,7 @@ def _cancel_confirm(path: str, channel: str, user_id: str, booking_id: int) -> R
         return ("Эта запись уже отменена.", MENU_BUTTONS)
     return (
         "Отменить запись?\n\n"
-        f"📅 {format_date_label(booking['date'])}, {booking['time']}",
+        f"📅 {format_date_label(booking['date'])}, {booking['time']} (по Москве)",
         [[{"label": "✅ Да, отменить", "payload": f"cancel_yes|{booking_id}", "color": "negative"}],
          [{"label": "⬅️ Оставить", "payload": "my"}]],
     )
@@ -505,7 +505,7 @@ def _cancel(path: str, channel: str, user_id: str, booking_id: int) -> Reply:
         f"Клиент: {_safe(booking.get('display_name')) or user_id}\n"
         f"ID в канале: {user_id}\n"
         f"Дата: {format_date_label(booking['date'])} ({booking['date']})\n"
-        f"Время: {booking['time']}\n"
+        f"Время: {booking['time']} (по Москве)\n"
         f"Запись №{booking_id}",
         booking_id=booking_id,
     )
@@ -521,7 +521,7 @@ def _start_reschedule(path: str, channel: str, user_id: str, booking_id: int) ->
     db.set_meta(path, reschedule_key(channel, user_id), str(booking_id))
     return (
         "📅 Выберите новую дату для записи "
-        f"{format_date_label(booking['date'])}, {booking['time']}:",
+        f"{format_date_label(booking['date'])}, {booking['time']} (по Москве):",
         _dates_buttons(path),
     )
 
@@ -538,8 +538,8 @@ def _reschedule_confirm_reply(
         return _taken_reply(path, date, time)
     return (
         "Перенести запись?\n\n"
-        f"Было: {format_date_label(booking['date'])}, {booking['time']}\n"
-        f"Станет: {format_date_label(date)}, {time}",
+        f"Было: {format_date_label(booking['date'])}, {booking['time']} (по Москве)\n"
+        f"Станет: {format_date_label(date)}, {time} (по Москве)",
         [[{"label": "✅ Да, перенести", "payload": f"confirm_reschedule|{date}|{time}", "color": "positive"}],
          [{"label": "⬅️ К моим записям", "payload": "my"}]],
     )
