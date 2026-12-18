@@ -95,9 +95,9 @@ def test_booking_prevents_double_booking(db_path: str) -> None:
 
 
 def test_different_slots_and_dates_are_allowed(db_path: str) -> None:
-    first_id = db.create_booking(db_path, 1, DATE, "10:00")
-    second_id = db.create_booking(db_path, 1, DATE, "11:00")
-    third_id = db.create_booking(db_path, 1, OTHER_DATE, "10:00")
+    first_id = db.create_booking(db_path, 1, DATE, "10:00", payment_state="paid")
+    second_id = db.create_booking(db_path, 1, DATE, "11:00", payment_state="paid")
+    third_id = db.create_booking(db_path, 1, OTHER_DATE, "10:00", payment_state="paid")
 
     assert first_id is not None
     assert second_id is not None
@@ -155,9 +155,9 @@ def test_get_bookings_for_date_sorted_and_active_only(db_path: str) -> None:
 def test_get_user_bookings_returns_all_statuses_newest_first(
     db_path: str,
 ) -> None:
-    first_id = db.create_booking(db_path, 7, DATE, "10:00")
-    second_id = db.create_booking(db_path, 7, DATE, "11:00")
-    third_id = db.create_booking(db_path, 7, OTHER_DATE, "12:00")
+    first_id = db.create_booking(db_path, 7, DATE, "10:00", payment_state="paid")
+    second_id = db.create_booking(db_path, 7, DATE, "11:00", payment_state="paid")
+    third_id = db.create_booking(db_path, 7, OTHER_DATE, "12:00", payment_state="paid")
     assert first_id is not None and second_id is not None and third_id is not None
 
     db.cancel_booking(db_path, second_id)
