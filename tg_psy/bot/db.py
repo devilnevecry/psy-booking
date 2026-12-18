@@ -416,11 +416,25 @@ def create_booking(
 ) -> int | None:
     """Create an active booking.
 
-    Returns the booking id, or ``None`` when the slot is already taken.
+    Returns the booking id, or ``None`` when the slot is already taken
+    or when the user already has an active booking with unpaid payment.
     """
     connection = _connect(path)
     try:
         with connection:
+            # Check for existing unpaid booking
+            existing = connection.execute(
+                """
+                SELECT id FROM bookings
+                WHERE tg_id = ? AND status = 'active'
+                  AND payment_state IN ('awaiting_prepay', 'awaiting_final')
+                LIMIT 1
+                """,
+                (tg_id,),
+            ).fetchone()
+            if existing:
+                return None
+            
             cursor = connection.execute(
                 """
                 INSERT INTO bookings
