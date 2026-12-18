@@ -399,6 +399,25 @@ async def start_booking(message: Message, state: FSMContext) -> None:
         _clear_pending_reschedule(message.from_user.id)
     if not await _require_consent_message(message):
         return
+    
+    # Check if user has any unpaid/pending bookings
+    if message.from_user is not None:
+        existing_bookings = db.get_user_bookings(DB_PATH, message.from_user.id)
+        unpaid_booking = next(
+            (b for b in existing_bookings 
+             if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+            None
+        )
+        if unpaid_booking:
+            await message.answer(
+                f"⚠️ У вас уже есть активная запись #{unpaid_booking['id']} "
+                f"({format_date_label(unpaid_booking['date'])}, {unpaid_booking['time']}) "
+                "с неоплаченной предоплатой.\n\n"
+                "Оплатите её или отмените, прежде чем создавать новую запись.",
+                reply_markup=keyboards.client_bookings_keyboard(existing_bookings),
+            )
+            return
+    
     dates = _dates_with_free_slots()
     if not dates:
         await message.answer(
@@ -610,6 +629,25 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
             callback,
             "😔 Этот слот только что заняли. Выберите другое время.",
             keyboards.dates_keyboard(_dates_with_free_slots()),
+        )
+        return
+
+    # Check if user has any unpaid/pending bookings
+    existing_bookings = db.get_user_bookings(DB_PATH, user.id)
+    unpaid_booking = next(
+        (b for b in existing_bookings 
+         if b["status"] == "active" and b.get("payment_state") in ("awaiting_prepay", "awaiting_final")),
+        None
+    )
+    if unpaid_booking:
+        await callback.answer("У вас уже есть запись с неоплаченной предоплатой", show_alert=True)
+        await _edit_message(
+            callback,
+            f"⚠️ У вас уже есть активная запись #{unpaid_booking['id']} "
+            f"({format_date_label(unpaid_booking['date'])}, {unpaid_booking['time']}) "
+            "с неоплаченной предоплатой.\n\n"
+            "Оплатите её или отмените, прежде чем создавать новую запись.",
+            keyboards.client_bookings_keyboard(existing_bookings),
         )
         return
 

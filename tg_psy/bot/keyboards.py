@@ -42,10 +42,16 @@ def times_keyboard(date: str, times: Sequence[str]) -> InlineKeyboardMarkup:
 
 def format_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
     from bot.channel_flow import FORMAT_LABELS
+    from bot.payment import FORMAT_PRICES
 
     builder = InlineKeyboardBuilder()
     for code, label in FORMAT_LABELS.items():
-        builder.button(text=label, callback_data=f"fmt|{date}|{time}|{code}")
+        price = FORMAT_PRICES.get(code, FORMAT_PRICES["regular"])
+        prepay = price // 2
+        builder.button(
+            text=f"{label} — {price} ₽ (предоплата {prepay} ₽)",
+            callback_data=f"fmt|{date}|{time}|{code}",
+        )
     builder.button(text="⬅️ Назад", callback_data=f"back|times|{date}")
     builder.adjust(1)
     return builder.as_markup()
@@ -83,12 +89,22 @@ def admin_cancel_confirm_keyboard(booking_id: int, date: str) -> InlineKeyboardM
 
 
 def confirm_keyboard(date: str, time: str, fmt: str | None = None) -> InlineKeyboardMarkup:
+    from bot.payment import FORMAT_PRICES
+
     builder = InlineKeyboardBuilder()
     payload = f"confirm|{date}|{time}" + (f"|{fmt}" if fmt else "")
-    builder.button(
-        text="✅ Подтвердить",
-        callback_data=payload,
-    )
+    if fmt:
+        price = FORMAT_PRICES.get(fmt, FORMAT_PRICES["regular"])
+        prepay = price // 2
+        builder.button(
+            text=f"✅ Подтвердить (предоплата {prepay} ₽ из {price} ₽)",
+            callback_data=payload,
+        )
+    else:
+        builder.button(
+            text="✅ Подтвердить",
+            callback_data=payload,
+        )
     builder.button(text="⬅️ Назад", callback_data=f"back|times|{date}")
     builder.adjust(1)
     return builder.as_markup()
