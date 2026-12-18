@@ -423,6 +423,8 @@ def _reserve(
         payment_prepay_amount=payment.prepay_amount(fmt if fmt in FORMAT_LABELS else None),
     )
     if booking_id is None:
+        if db.hold_limit_reached(path, channel, user_id):
+            return (db.LIMIT_NOTICE, MENU_BUTTONS)
         if any(b.get("payment_state") in db.UNPAID for b in db.get_channel_bookings(path, channel, user_id) if b["status"] == "active"):
             return ("Завершите оплату предыдущей записи или дождитесь проверки платежа.", MENU_BUTTONS)
         return _taken_reply(path, date, time)
@@ -568,6 +570,8 @@ def _do_reschedule(path: str, channel: str, user_id: str, date: str, time: str) 
     new_id = db.reschedule_booking(path, booking_id, channel, user_id, date, time, require_window=True)
     db.set_meta(path, reschedule_key(channel, user_id), "")
     if new_id is None or old is None:
+        if db.hold_limit_reached(path, channel, user_id):
+            return (db.LIMIT_NOTICE, MENU_BUTTONS)
         return _taken_reply(path, date, time)
     db.add_admin_event(
         path,

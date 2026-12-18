@@ -39,6 +39,7 @@ def payment_instructions(fmt: str | None) -> str:
     """Text with the prepayment amount and where to send the screenshot."""
     return (
         f"💳 Предоплата 50%: {prepay_amount(fmt)} ₽\n"
+        "Время в резерве 15 минут. Пришлите скриншот до истечения срока. Во время проверки бронь сохранится.\n"
         f"Реквизиты: {_details_text()}\n"
         "Пришлите скриншот оплаты сюда, мы проверим и подтвердим запись."
     )
@@ -191,11 +192,11 @@ def submit_payment_proof(
         total = FORMAT_PRICES.get(fmt or "", FORMAT_PRICES["regular"])
         amount = total - (booking.get("payment_prepay_amount") or prepay_amount(fmt))
 
+    if not db.mark_payment_submitted(path, int(booking["id"]), stage, proof_hash, file_id):
+        return {"status": "no_booking"}
     text = ocr_extract(image_bytes)
     found = amount_found(text, int(amount))
 
-    if not db.mark_payment_submitted(path, int(booking["id"]), stage, proof_hash, file_id):
-        return {"status": "no_booking"}
     return {
         "status": "ok",
         "booking_id": int(booking["id"]),

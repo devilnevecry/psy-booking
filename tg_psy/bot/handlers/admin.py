@@ -909,6 +909,9 @@ async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
             await callback.message.edit_reply_markup(reply_markup=None)
         except Exception:  # noqa: BLE001
             pass
+    current = db.payment_booking(DB_PATH, booking_id)
+    if not current or current["status"] != "active":
+        return  # Expiry already queued a notification.
     stage_label = "предоплаты" if stage == "prepay" else "оплаты остатка"
     await _notify_payment_client(
         bot,

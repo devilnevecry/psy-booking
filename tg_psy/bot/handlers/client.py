@@ -703,6 +703,9 @@ async def confirm_booking(callback: CallbackQuery, bot: Bot) -> None:
         payment_prepay_amount=payment.prepay_amount(fmt),
     )
     if booking_id is None:
+        if db.hold_limit_reached(DB_PATH, "telegram", user.id):
+            await callback.answer(db.LIMIT_NOTICE, show_alert=True)
+            return
         # Check if it's due to unpaid booking or slot taken
         existing_bookings = db.get_user_bookings(DB_PATH, user.id)
         unpaid_booking = next(
@@ -809,6 +812,9 @@ async def confirm_reschedule(callback: CallbackQuery, bot: Bot) -> None:
     new_id = db.reschedule_booking(DB_PATH, old_id, "telegram", str(user.id), date, time, require_window=True)
     db.set_meta(DB_PATH, channel_flow.reschedule_key("telegram", str(user.id)), "")
     if new_id is None or old is None:
+        if db.hold_limit_reached(DB_PATH, "telegram", user.id):
+            await callback.answer(db.LIMIT_NOTICE, show_alert=True)
+            return
         await callback.answer("Этот слот уже занят", show_alert=True)
         await _edit_message(
             callback,
@@ -1004,6 +1010,10 @@ async def payment_photo(message: Message, bot: Bot) -> None:
         )
         return
 
+    stage = "prepay" if booking["payment_state"] == "awaiting_prepay" else "final"
+    if not db.mark_payment_submitted(DB_PATH, booking["id"], stage, None, message.photo[-1].file_id):
+        await message.answer("Статус брони изменился. Если уже оплатили, свяжитесь с администратором.")
+        return
     stage_label = "Предоплата" if booking.get("payment_state") == "awaiting_prepay" else "Остаток оплаты"
     caption = (
         "💳 <b>Скриншот оплаты</b>\n\n"
@@ -1030,6 +1040,9 @@ async def payment_photo(message: Message, bot: Bot) -> None:
                 "payment photo to admin failed: %s", exc.__class__.__name__
             )
     if not delivered:
+        current = db.payment_booking(DB_PATH, booking["id"])
+        if current and current["payment_state"] == stage + "_submitted":
+            db.mark_payment_rejected(DB_PATH, current["id"], stage)
         await message.answer("Не удалось доставить скриншот. Попробуйте ещё раз или свяжитесь с администратором.")
         return
     await message.answer("Скриншот отправлен администратору на проверку. Ожидайте подтверждения.")

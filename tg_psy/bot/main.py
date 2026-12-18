@@ -44,6 +44,12 @@ def acquire_single_instance_lock():
     return lock  # keep the reference: the lock lives as long as the file stays open
 
 
+async def release_holds():
+    while True:
+        await asyncio.to_thread(db.expire_holds, config.DB_PATH)
+        await asyncio.sleep(2)
+
+
 async def background_loop(bot: Bot) -> None:
     """Deliver website-booking notifications, refresh heartbeats, apply retention.
 
@@ -179,6 +185,7 @@ async def main() -> None:
 
     lock = acquire_single_instance_lock()  # noqa: F841 - must stay referenced
     db.init_db(config.DB_PATH)
+    db.expire_holds(config.DB_PATH)
     # Publish the slot grid so the website uses the SAME values as the bot.
     db.set_meta(config.DB_PATH, "slot_minutes", config.SLOT_MINUTES)
     db.set_meta(config.DB_PATH, "days_ahead", config.DAYS_AHEAD)
@@ -195,6 +202,7 @@ async def main() -> None:
 
     background = asyncio.create_task(background_loop(bot))
     services = [
+        asyncio.create_task(supervise("holds", release_holds)),
         asyncio.create_task(supervise("scheduler", lambda: scheduler.run(bot))),
         asyncio.create_task(supervise("vk_bot", vk_bot.run)),
         asyncio.create_task(supervise("max_bot", max_bot.run)),

@@ -108,6 +108,7 @@ _WEB_COLUMNS = {
     "meeting_cancelled_at": "TEXT",
     "payment_state": "TEXT",
     "payment_prepay_amount": "INTEGER",
+    "hold_until": "INTEGER",
     "replaced_by": "INTEGER",
     "proof_hash": "TEXT",
     "proof_file_id": "TEXT",
@@ -253,6 +254,10 @@ def _migrate(connection: sqlite3.Connection) -> None:
         if column not in existing_users:
             connection.execute(f"ALTER TABLE users ADD COLUMN {column} {ddl}")
     connection.executescript(_WEB_SCHEMA)
+    connection.execute("""CREATE INDEX IF NOT EXISTS pending_holds ON bookings(hold_until)
+                          WHERE status='active' AND payment_state='awaiting_prepay'""")
+    connection.execute("""CREATE INDEX IF NOT EXISTS hold_history
+                          ON bookings(channel, channel_user_id, created_at)""")
     # Older databases were created before admin_events had a give-up marker.
     existing_events = {row["name"] for row in connection.execute("PRAGMA table_info(admin_events)")}
     if "failed_at" not in existing_events:
@@ -433,6 +438,70 @@ def _can_reserve(connection, date, time, fmt, require_window):
 UNPAID = ("awaiting_prepay", "awaiting_final", "prepay_submitted", "final_submitted")
 
 
+HOLD_SECONDS = 15 * 60
+MAX_HOLDS_PER_HOUR = 3
+LIMIT_NOTICE = "За час можно создать или перенести до трёх неоплаченных броней. Попробуйте позже."
+
+
+def _timestamp():
+    return int(config.now_local().timestamp())
+
+
+def _limit_reached(connection, channel, user_id):
+    # Keep cancelled and moved attempts in the rolling window.
+    return connection.execute(
+        """SELECT count(*) FROM bookings WHERE channel=? AND channel_user_id=?
+           AND hold_until IS NOT NULL AND CAST(strftime('%s', created_at) AS INTEGER) > ?""",
+        (channel, str(user_id), _timestamp() - 3600),
+    ).fetchone()[0] >= MAX_HOLDS_PER_HOUR
+
+
+def hold_limit_reached(path, channel, user_id):
+    connection = _connect(path)
+    try:
+        return _limit_reached(connection, channel, user_id)
+    finally:
+        connection.close()
+
+
+def _expire_holds(connection):
+    now = _timestamp()
+    rows = connection.execute(
+        """SELECT id, channel, channel_user_id, date, time FROM bookings
+           WHERE status='active' AND payment_state='awaiting_prepay' AND hold_until <= ?""",
+        (now,),
+    ).fetchall()
+    for row in rows:
+        connection.execute("UPDATE bookings SET status='cancelled' WHERE id=?", (row["id"],))
+        connection.execute(
+            """INSERT INTO outbound_messages(channel, user_id, text, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (row["channel"], row["channel_user_id"],
+             f"Бронь №{row['id']} на {row['date']} в {row['time']} снята. "
+             "За 15 минут предоплата не подтверждена. Если уже оплатили, "
+             "свяжитесь с администратором и не платите повторно. Иначе выберите новое время.",
+             _now()),
+        )
+    return len(rows)
+
+
+def expire_holds(path):
+    connection = _connect(path)
+    try:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            return _expire_holds(connection)
+    finally:
+        connection.close()
+
+
+def _start_hold(connection, booking_id):
+    connection.execute(
+        "UPDATE bookings SET hold_until=? WHERE id=? AND payment_state='awaiting_prepay'",
+        (_timestamp() + HOLD_SECONDS, booking_id),
+    )
+
+
 def _has_debt(connection, channel, user_id):
     return connection.execute(
         """SELECT 1 FROM bookings WHERE status = 'active'
@@ -462,6 +531,9 @@ def create_booking(
     try:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
+            _expire_holds(connection)
+            if _limit_reached(connection, "telegram", tg_id):
+                return None
             if _has_debt(connection, "telegram", tg_id):
                 return None
             if not _can_reserve(connection, date, time, format, require_window):
@@ -484,6 +556,7 @@ def create_booking(
                     payment_prepay_amount,
                 ),
             )
+            _start_hold(connection, cursor.lastrowid)
         return int(cursor.lastrowid)
     except sqlite3.IntegrityError:
         return None
@@ -968,6 +1041,9 @@ def create_channel_booking(
     try:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
+            _expire_holds(connection)
+            if _limit_reached(connection, channel, user_id):
+                return None
             if _has_debt(connection, channel, user_id):
                 return None
             if not _can_reserve(connection, date, time, format, require_window):
@@ -998,6 +1074,7 @@ def create_channel_booking(
                     payment_prepay_amount,
                 ),
             )
+            _start_hold(connection, cursor.lastrowid)
         return int(cursor.lastrowid)
     except sqlite3.IntegrityError:
         return None
@@ -1482,6 +1559,7 @@ def reschedule_booking(
     try:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
+            _expire_holds(connection)
             row = connection.execute(
                 "SELECT * FROM bookings WHERE id = ?", (booking_id,)
             ).fetchone()
@@ -1491,6 +1569,8 @@ def reschedule_booking(
                 or row["channel"] != channel
                 or str(row["channel_user_id"]) != str(user_id)
             ):
+                return None
+            if row["payment_state"] in ("awaiting_prepay", "prepay_submitted") and _limit_reached(connection, channel, user_id):
                 return None
             cancelled = connection.execute(
                 "UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'active'",
@@ -1530,9 +1610,9 @@ def reschedule_booking(
                 ),
             )
             connection.execute(
-                """UPDATE bookings SET payment_state=?, payment_prepay_amount=?,
+                """UPDATE bookings SET payment_state=?, payment_prepay_amount=?, hold_until=?,
                    proof_hash=?, proof_file_id=?, receipt_issued_at=? WHERE id=?""",
-                (row["payment_state"], row["payment_prepay_amount"], row["proof_hash"],
+                (row["payment_state"], row["payment_prepay_amount"], row["hold_until"], row["proof_hash"],
                  row["proof_file_id"], row["receipt_issued_at"], cursor.lastrowid),
             )
             connection.execute("UPDATE bookings SET replaced_by=?, proof_hash=NULL, proof_file_id=NULL WHERE id=?", (cursor.lastrowid, booking_id))
@@ -1677,24 +1757,31 @@ def _review_payment(path, booking_id, stage, accepted):
     connection = _connect(path)
     try:
         with connection:
-            return connection.execute(
+            connection.execute("BEGIN IMMEDIATE")
+            _expire_holds(connection)
+            updated = connection.execute(
                 """UPDATE bookings SET payment_state=?,
                    proof_hash=CASE WHEN ? THEN proof_hash ELSE NULL END,
                    proof_file_id=CASE WHEN ? THEN proof_file_id ELSE NULL END
                    WHERE id=? AND status='active' AND payment_state IN (?, ?)""",
                 (state, accepted, accepted, booking_id, waiting, stage + "_submitted"),
             ).rowcount == 1
+            if updated and not accepted:
+                _expire_holds(connection)
+            return updated
     finally:
         connection.close()
 
 
 def mark_payment_submitted(
-    path: str, booking_id: int, stage: str, proof_hash: str, file_id: str | None
+    path: str, booking_id: int, stage: str, proof_hash: str | None, file_id: str | None
 ) -> bool:
     state = "prepay_submitted" if stage == "prepay" else "final_submitted"
     connection = _connect(path)
     try:
         with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            _expire_holds(connection)
             return connection.execute(
                 "UPDATE bookings SET payment_state = ?, proof_hash = ?, proof_file_id = ? "
                 "WHERE id = ? AND status = 'active' AND payment_state = ?",
