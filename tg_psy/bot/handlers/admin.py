@@ -430,9 +430,19 @@ async def confirm_admin_cancel_booking(callback: CallbackQuery, bot: Bot) -> Non
         await callback.answer("Запись уже отменена", show_alert=True)
         return
 
-    if not db.cancel_booking(DB_PATH, booking_id):
+    success, meeting_id = db.cancel_booking_with_meeting(DB_PATH, booking_id)
+    if not success:
         await callback.answer("Не удалось отменить запись", show_alert=True)
         return
+
+    # Cancel Telemost meeting immediately if it exists
+    if meeting_id:
+        import aiohttp
+        from bot import telemost
+        async with telemost.session() as session:
+            cancelled = await telemost.cancel_conference(session, str(meeting_id))
+            if cancelled:
+                db.mark_meeting_cancelled(DB_PATH, booking_id)
 
     date = booking["date"]
     label = format_date_label(date)
@@ -458,7 +468,7 @@ async def confirm_admin_cancel_booking(callback: CallbackQuery, bot: Bot) -> Non
         booking,
         "❌ Ваша запись отменена администратором.\n\n"
         f"📅 Дата: {label}\n"
-        f"🕘 Время: {booking['time']}\n\n"
+        f"🕘 Время: {booking['time']} (по Москве)\n\n"
         "Вы можете выбрать другое время в разделе «Записаться».",
         kind="admin_cancelled",
     )

@@ -1,6 +1,7 @@
 """All keyboard builders used by the bot."""
 
 from collections.abc import Sequence
+from datetime import date, datetime
 from typing import Any
 
 from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
@@ -106,24 +107,32 @@ def reschedule_confirm_keyboard(date: str, time: str) -> InlineKeyboardMarkup:
 
 def client_bookings_keyboard(
     bookings: Sequence[dict[str, Any]],
+    today: date | None = None,
 ) -> InlineKeyboardMarkup:
+    from datetime import date
+    if today is None:
+        today = date.today()
     builder = InlineKeyboardBuilder()
     for booking in bookings:
         if booking["status"] != "active":
             continue
+        booking_date = datetime.strptime(booking["date"], "%Y-%m-%d").date()
+        is_past = booking_date < today
+        
         if booking.get("meeting_url"):
             builder.button(
                 text=f"🔗 Ссылка на встречу {booking['date']} {booking['time']}",
                 callback_data=f"link|{booking['id']}",
             )
-        builder.button(
-            text=f"📅 Перенести {booking['date']} {booking['time']}",
-            callback_data=f"reschedule|{booking['id']}",
-        )
-        builder.button(
-            text=f"❌ Отменить {booking['date']} {booking['time']}",
-            callback_data=f"cancel|{booking['id']}",
-        )
+        if not is_past:
+            builder.button(
+                text=f"📅 Перенести {booking['date']} {booking['time']}",
+                callback_data=f"reschedule|{booking['id']}",
+            )
+            builder.button(
+                text=f"❌ Отменить {booking['date']} {booking['time']}",
+                callback_data=f"cancel|{booking['id']}",
+            )
     builder.button(text="🏠 В меню", callback_data="menu|main")
     builder.adjust(1)
     return builder.as_markup()

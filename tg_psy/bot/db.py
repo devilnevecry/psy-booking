@@ -464,6 +464,34 @@ def cancel_booking(path: str, booking_id: int) -> bool:
         connection.close()
 
 
+def cancel_booking_with_meeting(path: str, booking_id: int) -> tuple[bool, str | None]:
+    """Cancel an active booking and its Telemost meeting if exists.
+    Returns (success, meeting_id or None).
+    """
+    connection = _connect(path)
+    try:
+        with connection:
+            # Get meeting_id before cancelling
+            row = connection.execute(
+                "SELECT meeting_id FROM bookings WHERE id = ? AND status = 'active'",
+                (booking_id,),
+            ).fetchone()
+            meeting_id = row["meeting_id"] if row else None
+            
+            cursor = connection.execute(
+                """
+                UPDATE bookings
+                SET status = 'cancelled'
+                WHERE id = ? AND status = 'active'
+                """,
+                (booking_id,),
+            )
+            success = cursor.rowcount > 0
+        return success, meeting_id
+    finally:
+        connection.close()
+
+
 def get_booking(path: str, booking_id: int) -> dict[str, Any] | None:
     connection = _connect(path)
     try:

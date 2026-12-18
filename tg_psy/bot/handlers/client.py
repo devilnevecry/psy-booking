@@ -169,13 +169,26 @@ def _bookings_view(tg_id: int) -> tuple[str, InlineKeyboardMarkup]:
             keyboards.client_bookings_keyboard([]),
         )
 
+    from datetime import datetime, date
+    today = date.today()
     lines = ["📋 Ваши записи:", ""]
     for booking in bookings:
-        status = "✅ активна" if booking["status"] == "active" else "❌ отменена"
         label = format_date_label(booking["date"])
+        booking_date = datetime.strptime(booking["date"], "%Y-%m-%d").date()
+        
+        if booking["status"] == "active":
+            if booking_date < today:
+                status = "✅ запись состоялась"
+            elif booking_date == today:
+                status = "⏳ ожидаемая запись"
+            else:
+                status = "📅 предстоящая запись"
+        else:
+            status = "❌ отменена"
+        
         lines.append(f"• {label}, {booking['time']} (по Москве) — {status}")
 
-    return "\n".join(lines), keyboards.client_bookings_keyboard(bookings)
+    return "\n".join(lines), keyboards.client_bookings_keyboard(bookings, today=today)
 
 
 def _parse_start_payload(text: str | None) -> tuple[str, str] | None:
@@ -821,9 +834,26 @@ async def confirm_cancel_my_booking(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer("Запись уже отменена", show_alert=True)
         return
 
-    if not db.cancel_booking(DB_PATH, booking_id):
+    # Check if booking is in the past
+    from datetime import datetime, date
+    booking_date = datetime.strptime(booking["date"], "%Y-%m-%d").date()
+    if booking_date < date.today():
+        await callback.answer("Нельзя отменить прошедшую запись", show_alert=True)
+        return
+
+    success, meeting_id = db.cancel_booking_with_meeting(DB_PATH, booking_id)
+    if not success:
         await callback.answer("Не удалось отменить запись", show_alert=True)
         return
+
+    # Cancel Telemost meeting immediately if it exists
+    if meeting_id:
+        import aiohttp
+        from bot import telemost
+        async with telemost.session() as session:
+            cancelled = await telemost.cancel_conference(session, str(meeting_id))
+            if cancelled:
+                db.mark_meeting_cancelled(DB_PATH, booking_id)
 
     text, reply_markup = _bookings_view(callback.from_user.id)
     await _edit_message(callback, text, reply_markup)
