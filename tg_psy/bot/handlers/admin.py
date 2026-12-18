@@ -781,13 +781,19 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
         return
     booking_id, stage = parsed
     booking = db.get_booking_full(DB_PATH, booking_id)
-    expected = "prepay_submitted" if stage == "prepay" else "final_submitted"
-    if booking is None or booking.get("payment_state") != expected:
+    
+    # Allow confirming from both awaiting_prepay (manual admin confirm) and prepay_submitted (after screenshot)
+    if stage == "prepay":
+        valid_states = ["awaiting_prepay", "prepay_submitted"]
+    else:
+        valid_states = ["awaiting_final", "final_submitted"]
+    
+    if booking is None or booking.get("payment_state") not in valid_states:
         await callback.answer("Статус оплаты уже изменился — обновите сообщение", show_alert=True)
         return
 
     db.mark_payment_verified(DB_PATH, booking_id, stage)
-    await callback.answer("Оплата подтверждена")
+    await callback.answer("✅ Оплата подтверждена, уведомление отправлено клиенту")
     if callback.message is not None:
         try:
             await callback.message.edit_reply_markup(reply_markup=None)
@@ -804,12 +810,11 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
         total = payment.FORMAT_PRICES.get(fmt or "", payment.FORMAT_PRICES["regular"])
         remaining = total - total // 2
         caption = (
-            "✅ <b>Предоплата подтверждена — вы записаны!</b>\n\n"
+            "✅ <b>Оплата подтверждена — вы записаны!</b>\n\n"
             f"📅 {format_date_label(booking['date'])}, {booking['time']} (время по Москве)\n"
             f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия (60 минут)')}\n\n"
-            f"Остаток {remaining} ₽ — после сессии, реквизиты те же: "
-            "пришлите скриншот оплаты сюда же.\n"
-            "📅 Файл ниже можно добавить в календарь телефона."
+            f"Остаток {remaining} ₽ — оплатите после сессии, реквизиты те же.\n"
+            "📅 Файл ниже можно добавить в календарь, чтобы не забыть встречу."
         )
         # Send ICS for Telegram channel
         sent = False
@@ -817,15 +822,15 @@ async def confirm_payment(callback: CallbackQuery, bot: Bot) -> None:
             sent = await ics.send_booking_ics(
                 bot, int(booking["tg_id"]), booking, caption=caption
             )
-        # For other channels, send text notification (ICS not supported via bot for web/VK/MAX)
+        # For other channels, send text notification
         if not sent:
             await _notify_payment_client(
                 bot,
                 booking,
-                "✅ Предоплата подтверждена — вы записаны!\n\n"
+                "✅ Оплата подтверждена — вы записаны!\n\n"
                 f"📅 {format_date_label(booking['date'])}, {booking['time']} (время по Москве)\n"
                 f"📋 Формат: {fmt_labels.get(fmt or '', 'Регулярная сессия (60 минут)')}\n\n"
-                f"Остаток {remaining} ₽ — после сессии, реквизиты те же: "
+                f"Остаток {remaining} ₽ — оплатите после сессии, реквизиты те же:\n"
                 f"{payment._details_text()}\n"
                 "Пришлите скриншот оплаты сюда же.",
             )
@@ -868,9 +873,15 @@ async def reject_payment(callback: CallbackQuery, bot: Bot) -> None:
         return
     booking_id, stage = parsed
     booking = db.get_booking_full(DB_PATH, booking_id)
-    expected = "prepay_submitted" if stage == "prepay" else "final_submitted"
-    if booking is None or booking.get("payment_state") != expected:
-        await callback.answer("Статус оплаты уже изменился — обновите сообщение", show_alert=True)
+    
+    # Rejection only makes sense if user sent a screenshot (submitted state)
+    if stage == "prepay":
+        valid_states = ["prepay_submitted"]
+    else:
+        valid_states = ["final_submitted"]
+    
+    if booking is None or booking.get("payment_state") not in valid_states:
+        await callback.answer("Скриншот ещё не был отправлен — отклонять нечего", show_alert=True)
         return
 
     db.mark_payment_rejected(DB_PATH, booking_id, stage)
