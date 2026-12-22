@@ -449,10 +449,17 @@ def _timestamp():
 
 def _limit_reached(connection, channel, user_id):
     # Keep cancelled and moved attempts in the rolling window.
+    # created_at stores naive site-local time and SQLite parses that string as
+    # UTC, so the cutoff must be derived the same way; using _timestamp() here
+    # would shift the window by the machine's UTC offset.
+    cutoff = connection.execute(
+        "SELECT CAST(strftime('%s', ?) AS INTEGER) - 3600",
+        (config.now_local().isoformat(timespec="seconds"),),
+    ).fetchone()[0]
     return connection.execute(
         """SELECT count(*) FROM bookings WHERE channel=? AND channel_user_id=?
            AND hold_until IS NOT NULL AND CAST(strftime('%s', created_at) AS INTEGER) > ?""",
-        (channel, str(user_id), _timestamp() - 3600),
+        (channel, str(user_id), cutoff),
     ).fetchone()[0] >= MAX_HOLDS_PER_HOUR
 
 

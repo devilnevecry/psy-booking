@@ -102,8 +102,8 @@ def test_public_tariffs_match_bot_and_calendar():
     from bot import ics, payment
 
     site = Path(__file__).resolve().parents[2] / "site"
-    html = (site / "index.html").read_text()
-    english = (site / "js/i18n.js").read_text()
+    html = (site / "index.html").read_text(encoding="utf-8")
+    english = (site / "js/i18n.js").read_text(encoding="utf-8")
     offers = re.findall(r'\{"@type": "Offer",[^{}]+\}', html)
     assert len(offers) == 3
     for n, code in enumerate(("diag", "regular", "extended"), 1):
