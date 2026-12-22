@@ -75,7 +75,9 @@ fi
 pkill -f "python -m bot.main" 2>/dev/null || true
 sleep 2
 cd "$LIVE_TG"
-DB_PATH="$LIVE_TG/bookings.db" nohup "$VENV_PY" -m bot.main >>"$LIVE_TG/bot.stdout" 2>&1 &
+# 9>&- : do not leak the lock fd into the long-running bot, otherwise the
+# lock would stay held by the bot and every later cron run would skip.
+DB_PATH="$LIVE_TG/bookings.db" nohup "$VENV_PY" -m bot.main >>"$LIVE_TG/bot.stdout" 2>&1 9>&- &
 
 # wait for health
 ok=0
