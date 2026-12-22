@@ -29,3 +29,8 @@ watchdog.log
 .DS_Store
 .idea/
 .vscode/
+
+# deploy keys / temporary helpers
+*.key
+*_deploy_key
+*.bak
