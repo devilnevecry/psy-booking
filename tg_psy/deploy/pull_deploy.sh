@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Auto-deploy psy-booking from GitHub main to the reg.ru hosting.
 #
-# Runs on the server (cron). If origin/main moved, it:
+# Runs on the server (cron). If the source checkout is ahead of the last
+# deployed revision, it:
 #   1. backups the SQLite DB,
 #   2. copies the repo's tg_psy/ (bot), app/ and site/ over the live dirs
 #      (overwrite-only: runtime files .env, bookings.db, .venv, spool, logs,
@@ -10,6 +11,7 @@
 #   4. restarts the bot and waits until /api/health.php reports db+bot ok,
 #   5. records the deployed revision so the next run is a no-op.
 #
+# Set REPO_DIR to deploy from an existing checkout instead of cloning.
 # Safe to run repeatedly; exits 0 when there is nothing to deploy.
 set -euo pipefail
 
@@ -29,36 +31,36 @@ log() { echo "[$(date -Is)] $*"; }
 exec 9>"$LOCK"
 flock -n 9 || { log "another deploy is running; skipping"; exit 0; }
 
-REMOTE="$(git ls-remote "$REPO_URL" "refs/heads/$BRANCH" | cut -f1)"
-if [ -z "$REMOTE" ]; then log "ERROR: cannot resolve origin/$BRANCH"; exit 1; fi
-OLD="$(cat "$MARKER" 2>/dev/null || echo "")"
-if [ "$REMOTE" = "$OLD" ]; then log "up to date ($REMOTE)"; exit 0; fi
-log "deploying ${OLD:-<none>} -> $REMOTE"
-
 TMP="$(mktemp -d /tmp/psydeploy.XXXXXX)"
-trap 'rm -rf "$TMP"' EXIT
+cleanup() { rm -rf "$TMP"; }
+trap cleanup EXIT
 
-if ! git clone -q --depth 1 -b "$BRANCH" "$REPO_URL" "$TMP/repo"; then
-  log "ERROR: git clone failed"; exit 1
+if [ -n "${REPO_DIR:-}" ] && [ -d "$REPO_DIR/.git" ]; then
+  SRC="$REPO_DIR"
+else
+  git clone -q --depth 1 -b "$BRANCH" "$REPO_URL" "$TMP/repo" \
+    || { log "ERROR: git clone failed"; exit 1; }
+  SRC="$TMP/repo"
 fi
 
+SRC_HEAD="$(git -C "$SRC" rev-parse HEAD)"
+OLD="$(cat "$MARKER" 2>/dev/null || echo "")"
+if [ "$SRC_HEAD" = "$OLD" ]; then log "up to date ($SRC_HEAD)"; exit 0; fi
+log "deploying ${OLD:-<none>} -> $SRC_HEAD"
+
 # safety: online backup before touching the live DB
-if [ -x "$LIVE_TG/deploy/backup_db.py" ] || [ -f "$LIVE_TG/deploy/backup_db.py" ]; then
+if [ -f "$LIVE_TG/deploy/backup_db.py" ]; then
   "$VENV_PY" "$LIVE_TG/deploy/backup_db.py" >>"$LIVE_TG/cron.log" 2>&1 || log "WARN: db backup failed"
 fi
 
 # overwrite-only sync: runtime files are not in git, so they survive
-git -C "$TMP/repo" archive "origin/$BRANCH" tg_psy | tar -x -C "$TMP"
-cp -a "$TMP/tg_psy/." "$LIVE_TG/"
-
-git -C "$TMP/repo" archive "origin/$BRANCH" app | tar -x -C "$TMP"
-cp -a "$TMP/app/." "$LIVE_APP/"
-
-git -C "$TMP/repo" archive "origin/$BRANCH" site | tar -x -C "$TMP"
-cp -a "$TMP/site/." "$LIVE_SITE/"
+cp -a "$SRC/tg_psy/." "$LIVE_TG/"
+cp -a "$SRC/app/." "$LIVE_APP/"
+cp -a "$SRC/site/." "$LIVE_SITE/"
 
 # dependencies
-"$VENV_PY" -m pip install -q -r "$LIVE_TG/requirements.txt" || { log "ERROR: pip install failed"; exit 1; }
+"$VENV_PY" -m pip install -q -r "$LIVE_TG/requirements.txt" \
+  || { log "ERROR: pip install failed"; exit 1; }
 
 # restart bot (same invocation the watchdog uses)
 pkill -f "python -m bot.main" 2>/dev/null || true
@@ -77,9 +79,9 @@ for _ in $(seq 1 45); do
 done
 
 if [ "$ok" != "1" ]; then
-  log "ERROR: health check failed after deploy $REMOTE"
+  log "ERROR: health check failed after deploy $SRC_HEAD"
   exit 1
 fi
 
-echo "$REMOTE" > "$MARKER"
-log "deploy OK: $REMOTE (bot restarted, health ok)"
+echo "$SRC_HEAD" > "$MARKER"
+log "deploy OK: $SRC_HEAD (bot restarted, health ok)"
