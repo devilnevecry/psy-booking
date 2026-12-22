@@ -54,9 +54,18 @@ if [ -f "$LIVE_TG/deploy/backup_db.py" ]; then
 fi
 
 # overwrite-only sync: runtime files are not in git, so they survive
-cp -a "$SRC/tg_psy/." "$LIVE_TG/"
-cp -a "$SRC/app/." "$LIVE_APP/"
-cp -a "$SRC/site/." "$LIVE_SITE/"
+# tg_psy (the bot) is mandatory; app/site are stateless PHP (best effort)
+cp -a "$SRC/tg_psy/." "$LIVE_TG/" || { log "ERROR: tg_psy sync failed"; exit 1; }
+if [ -w "$LIVE_APP" ]; then
+  cp -a "$SRC/app/." "$LIVE_APP/" && log "synced $LIVE_APP"
+else
+  log "WARN: $LIVE_APP not writable, skipping app"
+fi
+if [ -w "$LIVE_SITE" ]; then
+  cp -a "$SRC/site/." "$LIVE_SITE/" && log "synced $LIVE_SITE"
+else
+  log "WARN: $LIVE_SITE not writable, skipping site"
+fi
 
 # dependencies
 "$VENV_PY" -m pip install -q -r "$LIVE_TG/requirements.txt" \
