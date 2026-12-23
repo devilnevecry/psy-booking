@@ -181,6 +181,10 @@ details p{margin:0 0 1.2rem}
 .sec-sage{--section-bg:#e9ecdf}
 .sec-cream{--section-bg:var(--cream)}
 .footer{--section-bg:var(--forest);--seam:40px}
+#about::after,#steps::after,#contacts::after{content:"";position:absolute;left:0;right:0;top:0;height:clamp(220px,30vh,300px);z-index:-1;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,#000 0,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,transparent 100%)}
+#about::after{background-image:url("../images/meadow-statement.webp");background-position:center 20%;background-size:cover;filter:blur(28px) brightness(1.5) saturate(.9);opacity:.6}
+#steps::after{background:#dfe5d0;opacity:.95}
+#contacts::after{background-image:url("../images/meadow-final.webp");background-position:center 30%;background-size:cover;filter:blur(28px) brightness(1.65) saturate(.85);opacity:.5}
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1.4rem;margin-top:1.2rem}.legal a,.legal button{color:#d9ecb4;font:600 .95rem var(--font);background:none;border:0;padding:.4rem 0;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 .cookie{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;max-width:720px;margin-inline:auto;border-radius:26px;padding:1rem 1.3rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
 .cookie[hidden]{display:none}.cookie p{margin:0;flex:1 1 320px;font-size:.92rem}
@@ -195,6 +199,8 @@ details p{margin:0 0 1.2rem}
   .grid3,.grid2,.steps,.booking-grid,.two{grid-template-columns:minmax(0,1fr)}
   .blob-b{border-radius:38% 62% 46% 54%/22% 18% 24% 20%}
   .blob-c{margin-inline:auto}
+  #about h2{position:relative;z-index:0}
+  #about h2::after{content:"";position:absolute;left:-1.2em;right:-1.2em;top:-.6em;bottom:-.7em;z-index:-1;pointer-events:none;background-image:url("../images/meadow-statement-750.webp");background-size:cover;background-position:center;filter:blur(24px) brightness(1.5) saturate(.9);opacity:.5;mask-image:linear-gradient(to bottom,#000 0,transparent 100%)}
 }
 
 /* ---------- Responsive: phones ---------- */
@@ -299,11 +305,15 @@ details p{margin:0 0 1.2rem}
   .booking::before{background-image:url("../images/meadow-final-750.webp")}
   .hero::before{background-image:url("../images/meadow-hero-750.webp")}
   .statement::before{background-image:url("../images/meadow-statement-750.webp")}
+  #about::after{background-image:url("../images/meadow-statement-750.webp")}
+  #contacts::after{background-image:url("../images/meadow-final-750.webp")}
 }
 @media (min-width:761px) and (max-width:1100px){
   .booking::before{background-image:url("../images/meadow-final-1200.webp")}
   .hero::before{background-image:url("../images/meadow-hero-1200.webp")}
   .statement::before{background-image:url("../images/meadow-statement-1200.webp")}
+  #about::after{background-image:url("../images/meadow-statement-1200.webp")}
+  #contacts::after{background-image:url("../images/meadow-final-1200.webp")}
 }
 
 /* ---------- Responsive: short / landscape ---------- */
