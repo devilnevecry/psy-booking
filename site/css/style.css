@@ -109,7 +109,7 @@ details p{margin:0 0 1.2rem}
 
 /* ---------- Booking ---------- */
 .booking{
-  --seam:clamp(64px,12vh,160px);
+  --seam:clamp(96px,16vh,220px);
   position:relative;
   isolation:isolate;
   overflow:hidden;
