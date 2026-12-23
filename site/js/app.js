@@ -167,6 +167,42 @@
     splitWords();
     document.addEventListener('langchange', splitWords);
 
+    // Rotating statement: a phrase per day (or per load) instead of one fixed line.
+    var STATEMENT_PHRASES = {
+      ru: [
+        'Помогаю находить опоры внутри себя и постепенно выстраивать жизнь, в которой вам будет легче дышать.',
+        'Создаю пространство, чтобы вы смогли услышать себя и двигаться в своём собственном темпе.',
+        'Вместе разберём, что мешает дышать, и найдём опоры, которые уже есть в вас.',
+        'Не спешу с готовыми ответами: сначала понять вас, и только потом идти вперёд вместе.',
+        'Помогу вернуть ощущение опор и уверенности в собственных шагах.',
+        'Буду рядом, чтобы разложить сложное по частям и выдохнуть.'
+      ],
+      en: [
+        'I help you find inner anchors and gradually build a life where you can breathe easier.',
+        'I offer space to hear yourself and move at your own pace.',
+        'Together we will unpack what holds your breath and find the anchors already within you.',
+        'I do not rush to ready answers: first understand you, then move forward together.',
+        'I will help you regain a sense of anchors and confidence in your own steps.',
+        'I will be here to break the complex down into parts and let you exhale.'
+      ]
+    };
+    var ROTATE_MODE = 'daily'; // 'daily' = one phrase per calendar day; 'reload' = random on each load
+    function statementPool() { return STATEMENT_PHRASES[document.documentElement.lang === 'en' ? 'en' : 'ru']; }
+    function statementIndex() {
+      var pool = statementPool();
+      if (ROTATE_MODE === 'reload') return Math.floor(Math.random() * pool.length);
+      var d = new Date();
+      var day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+      return day % pool.length;
+    }
+    function applyStatement() {
+      if (!statementEl) return;
+      statementEl.textContent = statementPool()[statementIndex()];
+      splitWords();
+    }
+    applyStatement();
+    document.addEventListener('langchange', applyStatement);
+
     // Language wave: headings/leads reassemble word by word on language change.
     document.addEventListener('langchange', function () {
       all('h1,h2,h3,.sub,.hero-copy p').forEach(function (he) {
