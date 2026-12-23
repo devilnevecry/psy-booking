@@ -164,9 +164,6 @@
       var panel = statementEl.closest('.blob-panel');
       if (panel && panel.classList.contains('inview')) panel.classList.add('words-in');
     }
-    splitWords();
-    document.addEventListener('langchange', splitWords);
-
     // Rotating statement: a phrase per day (or per load) instead of one fixed line.
     var STATEMENT_PHRASES = {
       ru: [
@@ -195,13 +192,27 @@
       var day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
       return day % pool.length;
     }
-    function applyStatement() {
-      if (!statementEl) return;
-      statementEl.textContent = statementPool()[statementIndex()];
-      splitWords();
+    function dayKey() {
+      var d = new Date();
+      return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     }
-    applyStatement();
-    document.addEventListener('langchange', applyStatement);
+    function renderStatement(phrase, animateWords) {
+      if (!statementEl) return;
+      statementEl.textContent = phrase;
+      if (animateWords) splitWords();
+    }
+    function applyStatement(animateWords) {
+      if (!statementEl) return;
+      renderStatement(statementPool()[statementIndex()], animateWords);
+    }
+    applyStatement(true);
+    document.addEventListener('langchange', function () { applyStatement(false); });
+    if (ROTATE_MODE === 'daily') {
+      var lastDay = dayKey();
+      window.setInterval(function () {
+        if (dayKey() !== lastDay) { lastDay = dayKey(); applyStatement(false); }
+      }, 30000);
+    }
 
     // Language wave: headings/leads reassemble word by word on language change.
     document.addEventListener('langchange', function () {
@@ -282,12 +293,8 @@
       function currentPhrases() { return PHRASES[document.documentElement.lang === 'en' ? 'en' : 'ru']; }
       stripEl.textContent = currentPhrases()[0];
       window.setInterval(function () {
-        stripEl.classList.add('hide');
-        window.setTimeout(function () {
-          stripIdx = (stripIdx + 1) % currentPhrases().length;
-          stripEl.textContent = currentPhrases()[stripIdx];
-          stripEl.classList.remove('hide');
-        }, 460);
+        stripIdx = (stripIdx + 1) % currentPhrases().length;
+        stripEl.textContent = currentPhrases()[stripIdx];
       }, 3400);
       document.addEventListener('langchange', function () {
         stripIdx = 0;

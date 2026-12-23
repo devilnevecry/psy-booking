@@ -103,8 +103,41 @@ summary::after{content:"+";font-size:1.5rem;transition:transform .3s var(--ease)
 details p{margin:0 0 1.2rem}
 
 /* ---------- Booking ---------- */
-.booking{position:relative;isolation:isolate;padding:clamp(4rem,9vw,7rem) 0;color:var(--white)}
-.booking::after{content:"";position:absolute;inset:0;z-index:-1;background:rgba(10,32,18,.35)}
+.booking{
+  --feather:clamp(96px,16vh,220px);
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:clamp(4rem,9vw,7rem) 0;
+  padding-top:calc(var(--feather) + 1.75rem);
+  color:var(--white);
+  background:linear-gradient(to bottom,var(--cream) 0%,var(--cream) 45%,var(--ivory) 100%);
+}
+.booking::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  background-image:url("../images/meadow-final.webp");
+  background-position:center;
+  background-size:cover;
+  filter:blur(24px) saturate(1.08);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+}
+.booking .bg{
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+}
+.booking::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:rgba(10,32,18,.35);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+}
 .on-dark{color:var(--white)}
 .panel{border-radius:34px;padding:clamp(1.1rem,3vw,2.2rem)}
 .banner{margin:0 0 1rem;padding:.8rem 1.1rem;border-radius:18px;background:rgba(242,233,211,.95);color:var(--ink);font-weight:600}
@@ -211,7 +244,7 @@ details p{margin:0 0 1.2rem}
   .blob-c img{max-height:min(42svh,420px)}
 
   /* --- booking --- */
-  .booking{padding:clamp(3rem,10vw,4.5rem) 0}
+  .booking{padding:clamp(3rem,10vw,4.5rem) 0;padding-top:calc(var(--feather) + 1.25rem)}
   .panel{border-radius:26px;padding:.85rem}
   .cal-head{font-size:1rem;margin-bottom:.5rem}
   .cal-grid{gap:3px}
@@ -246,6 +279,13 @@ details p{margin:0 0 1.2rem}
   .cal-grid{gap:2px}
   .chips .btn{flex:1 1 100%}
   .cta-row .btn{font-size:.97rem}
+}
+
+@media (max-width:760px){
+  .booking::before{background-image:url("../images/meadow-final-750.webp")}
+}
+@media (min-width:761px) and (max-width:1100px){
+  .booking::before{background-image:url("../images/meadow-final-1200.webp")}
 }
 
 /* ---------- Responsive: short / landscape ---------- */
