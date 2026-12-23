@@ -59,8 +59,10 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.08}
 
 /* ---------- Hero ---------- */
 .bg{position:absolute;inset:0;z-index:-1;overflow:hidden}.bg img{width:100%;height:100%;object-fit:cover}
-.hero{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;display:flex;align-items:flex-end;padding:7.5rem 0 0;color:var(--white);overflow:hidden}
-.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,40,24,.62),rgba(14,40,24,.1) 62%)}
+.hero{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;display:flex;align-items:flex-end;padding:7.5rem 0 0;color:var(--white);overflow:hidden;--seam:clamp(32px,5vh,48px)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-2;background-image:url("../images/meadow-hero.webp");background-position:center;background-size:cover;filter:blur(24px) saturate(1.08);-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--seam)),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - var(--seam)),transparent 100%)}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,40,24,.62),rgba(14,40,24,.1) 62%);-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--seam)),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - var(--seam)),transparent 100%)}
+.hero .bg{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--seam)),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - var(--seam)),transparent 100%)}
 .hero-inner{width:min(1180px,100% - 2.5rem);margin-inline:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:end;gap:2rem}
 .hero-copy{padding-bottom:5rem}
 .display{font-size:clamp(2.6rem,6.4vw,5.6rem);text-transform:lowercase;letter-spacing:-.045em;line-height:.95;text-wrap:balance}
@@ -89,6 +91,9 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.08}
 .price{font-size:2.1rem!important;font-weight:800;letter-spacing:-.03em;margin-top:auto!important;padding-top:.6rem!important}
 .link{font-weight:800;text-underline-offset:5px}
 .statement{position:relative;isolation:isolate;min-height:78vh;display:grid;place-items:center;padding:4rem 1.25rem;overflow:hidden}
+.statement{background:transparent;--seam:clamp(32px,6vh,56px)}
+.statement::before{content:"";position:absolute;inset:0;z-index:-2;background-image:url("../images/meadow-statement.webp");background-position:center;background-size:cover;filter:blur(24px) saturate(1.08);-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam))}
+.statement .bg{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam))}
 .blob-panel{background:var(--ivory);color:var(--ink);width:min(880px,100%);padding:clamp(3rem,8vw,6.5rem) clamp(2rem,8vw,6.5rem);box-shadow:0 30px 60px rgba(8,30,16,.3)}
 .blob-b{border-radius:62% 38% 54% 46%/52% 44% 56% 48%}
 .blob-panel p{margin:0;font-size:clamp(1.5rem,3.6vw,2.6rem);font-weight:800;line-height:1.18;letter-spacing:-.025em;text-align:center;text-wrap:balance}
@@ -104,14 +109,14 @@ details p{margin:0 0 1.2rem}
 
 /* ---------- Booking ---------- */
 .booking{
-  --feather:clamp(96px,16vh,220px);
+  --seam:clamp(64px,12vh,160px);
   position:relative;
   isolation:isolate;
   overflow:hidden;
   padding:clamp(4rem,9vw,7rem) 0;
-  padding-top:calc(var(--feather) + 1.75rem);
+  padding-top:calc(var(--seam) + 1.75rem);
   color:var(--white);
-  background:linear-gradient(to bottom,var(--cream) 0%,var(--cream) 45%,var(--ivory) 100%);
+  background:transparent;
 }
 .booking::before{
   content:"";
@@ -122,12 +127,12 @@ details p{margin:0 0 1.2rem}
   background-position:center;
   background-size:cover;
   filter:blur(24px) saturate(1.08);
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
-  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));
 }
 .booking .bg{
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
-  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));
 }
 .booking::after{
   content:"";
@@ -135,8 +140,8 @@ details p{margin:0 0 1.2rem}
   inset:0;
   z-index:-1;
   background:rgba(10,32,18,.35);
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
-  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--feather));
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));
 }
 .on-dark{color:var(--white)}
 .panel{border-radius:34px;padding:clamp(1.1rem,3vw,2.2rem)}
@@ -170,6 +175,12 @@ details p{margin:0 0 1.2rem}
 .success{padding:1.2rem 1.4rem;border-radius:20px;background:rgba(242,233,211,.96);color:var(--ink);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:.7rem}
 .footer{background:var(--forest);color:var(--white);padding:3rem 0 calc(3rem + env(safe-area-inset-bottom));text-align:center}
+.sec,.footer{position:relative;isolation:isolate;background:transparent}
+.sec::before,.footer::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--section-bg);-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam));mask-image:linear-gradient(to bottom,transparent 0,#000 var(--seam))}
+.sec{--section-bg:var(--ivory);--seam:clamp(32px,6vh,96px)}
+.sec-sage{--section-bg:#e9ecdf}
+.sec-cream{--section-bg:var(--cream)}
+.footer{--section-bg:var(--forest);--seam:40px}
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1.4rem;margin-top:1.2rem}.legal a,.legal button{color:#d9ecb4;font:600 .95rem var(--font);background:none;border:0;padding:.4rem 0;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 .cookie{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;max-width:720px;margin-inline:auto;border-radius:26px;padding:1rem 1.3rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
 .cookie[hidden]{display:none}.cookie p{margin:0;flex:1 1 320px;font-size:.92rem}
@@ -235,7 +246,8 @@ details p{margin:0 0 1.2rem}
   .blob-a img{max-height:42svh}
 
   /* --- statement --- */
-  .statement{min-height:auto;padding:2.5rem 1rem}
+  .statement{min-height:auto;padding:2.5rem 1rem;--seam:32px}
+  .blob-panel{border-radius:26px;padding:2rem 1.35rem}
   .blob-panel{border-radius:26px;padding:2rem 1.35rem}
   .blob-panel p{font-size:clamp(1.3rem,5.4vw,1.75rem)}
 
@@ -244,7 +256,7 @@ details p{margin:0 0 1.2rem}
   .blob-c img{max-height:min(42svh,420px)}
 
   /* --- booking --- */
-  .booking{padding:clamp(3rem,10vw,4.5rem) 0;padding-top:calc(var(--feather) + 1.25rem)}
+  .booking{padding:clamp(3rem,10vw,4.5rem) 0;padding-top:calc(var(--seam) + 1.25rem)}
   .panel{border-radius:26px;padding:.85rem}
   .cal-head{font-size:1rem;margin-bottom:.5rem}
   .cal-grid{gap:3px}
@@ -282,10 +294,16 @@ details p{margin:0 0 1.2rem}
 }
 
 @media (max-width:760px){
+  .sec{--seam:32px}
+  .hero{--seam:32px}
   .booking::before{background-image:url("../images/meadow-final-750.webp")}
+  .hero::before{background-image:url("../images/meadow-hero-750.webp")}
+  .statement::before{background-image:url("../images/meadow-statement-750.webp")}
 }
 @media (min-width:761px) and (max-width:1100px){
   .booking::before{background-image:url("../images/meadow-final-1200.webp")}
+  .hero::before{background-image:url("../images/meadow-hero-1200.webp")}
+  .statement::before{background-image:url("../images/meadow-statement-1200.webp")}
 }
 
 /* ---------- Responsive: short / landscape ---------- */
