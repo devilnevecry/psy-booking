@@ -164,8 +164,7 @@
       var panel = statementEl.closest('.blob-panel');
       if (panel && panel.classList.contains('inview')) panel.classList.add('words-in');
     }
-    splitWords();
-    document.addEventListener('langchange', splitWords);
+    // Initial split and language re-split are handled by applyStatement below.
 
     // Rotating statement: a phrase per day (or per load) instead of one fixed line.
     var STATEMENT_PHRASES = {
@@ -195,13 +194,43 @@
       var day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
       return day % pool.length;
     }
-    function applyStatement() {
-      if (!statementEl) return;
-      statementEl.textContent = statementPool()[statementIndex()];
-      splitWords();
+    function dayKey() {
+      var d = new Date();
+      return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     }
-    applyStatement();
-    document.addEventListener('langchange', applyStatement);
+    var statementSwapped = false;
+    var statementSwapToken = 0;
+    function applyStatement(animate) {
+      if (!statementEl) return;
+      if (reducedMotion) animate = false;
+      var phrase = statementPool()[statementIndex()];
+      if (!animate || !statementSwapped) {
+        statementEl.textContent = phrase;
+        splitWords();
+        statementSwapped = true;
+        return;
+      }
+      var token = ++statementSwapToken;
+      var out = statementEl.animate(
+        [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-10px)' }],
+        { duration: 220, easing: 'ease-in' });
+      out.onfinish = function () {
+        if (token !== statementSwapToken) return;
+        statementEl.textContent = phrase;
+        splitWords();
+        statementEl.animate(
+          [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }],
+          { duration: 340, easing: 'ease-out' });
+      };
+    }
+    applyStatement(false);
+    document.addEventListener('langchange', function () { applyStatement(true); });
+    if (ROTATE_MODE === 'daily') {
+      var lastDay = dayKey();
+      window.setInterval(function () {
+        if (dayKey() !== lastDay) { lastDay = dayKey(); applyStatement(true); }
+      }, 30000);
+    }
 
     // Language wave: headings/leads reassemble word by word on language change.
     document.addEventListener('langchange', function () {
